@@ -34,7 +34,18 @@ namespace Oncologie.IRL
 
         private static HintDisplay Get()
         {
-            if (_instance != null) return _instance;
+            if (_instance != null)
+            {
+                // Speler gewisseld (desktop → VR)? Hint meeverhuizen naar de actieve camera.
+                var active = WorldUI.MainCamera();
+                if (active != null && _instance.transform.parent != active.transform)
+                {
+                    _instance.transform.SetParent(active.transform, false);
+                    _instance.transform.localPosition = new Vector3(0, -0.40f, 1.3f);
+                    _instance.transform.localRotation = Quaternion.Euler(12f, 0, 0);
+                }
+                return _instance;
+            }
             var cam = WorldUI.MainCamera();
             if (cam == null) return null;
             var canvas = WorldUI.CreateCanvas("HintDisplay", cam.transform, new Vector2(1100, 120), 0.001f);
