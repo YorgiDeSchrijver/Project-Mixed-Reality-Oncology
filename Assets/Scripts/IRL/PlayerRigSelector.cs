@@ -43,6 +43,22 @@ namespace Oncologie.IRL
             }
         }
 
+        private System.Collections.IEnumerator Start()
+        {
+            if (!IsVR) yield break;
+            // De XR Interaction Simulator (auto in de editor) zou de echte controllers overschrijven.
+            for (int i = 0; i < 3; i++)
+            {
+                foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include))
+                    if (t != null && t.parent == null && (t.name.Contains("XR Interaction Simulator") || t.name.Contains("XR Device Simulator")))
+                    {
+                        Debug.Log("[PlayerRigSelector] Headset actief: simulator uitgeschakeld (" + t.name + ")");
+                        Destroy(t.gameObject);
+                    }
+                yield return null;
+            }
+        }
+
         /// <summary>Zet bewegen (lopen/draaien/teleporteren) aan of uit, bv. tijdens de transitie.</summary>
         public static void SetMovementLocked(bool locked)
         {

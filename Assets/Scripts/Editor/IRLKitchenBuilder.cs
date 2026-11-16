@@ -880,7 +880,13 @@ public static class IRLKitchenBuilder
             rig.desktopPlayer.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation);
             rig.desktopPlayer.transform.localScale = Vector3.one;
         }
-        if (rig.xrRig != null) { rig.xrRig.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation); rig.xrRig.SetActive(false); }
+        if (rig.xrRig != null)
+        {
+            rig.xrRig.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation);
+            var origin = rig.xrRig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            if (origin != null) origin.RequestedTrackingOriginMode = Unity.XR.CoreUtils.XROrigin.TrackingOriginMode.Floor; // echte lengte van de speler
+            rig.xrRig.SetActive(false);
+        }
 
         // Transitie
         var tr = GetOrAdd<ColonTransition>(gm);
