@@ -285,6 +285,7 @@ namespace Oncologie.Core
             if (candles != null) candles.ExtinguishAll();
             if (luc != null) luc.gameObject.SetActive(good);
             if (infoCard != null) infoCard.SetActive(false);
+            if (!good && marcCard != null) FuneralCard.AddCandle(FuneralCard.Spawn(marcCard.transform, "Luc", "1969 – 2029"), marcCard.transform); // naast dat van Marc
             SetDaylight(good);
             if (!good) EnableGreyGrade();
 
@@ -393,8 +394,8 @@ namespace Oncologie.Core
             if (Input.GetKeyDown(KeyCode.Alpha4)) SceneFlow.LoadOutro(ScreeningChoice.InsistedKeys);
             if (Input.GetKeyDown(KeyCode.Alpha5)) { SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
             if (Input.GetKeyDown(KeyCode.Alpha6)) SkipToEnvelope();
-            if (Input.GetKeyDown(KeyCode.Alpha7)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Prologue, ScreeningChoice.None);
-            if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.IgnoredTrash);
+            if (Input.GetKeyDown(KeyCode.Alpha7)) SceneFlow.LoadYears(ScreeningChoice.IgnoredTrash);
+            if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
             if (Input.GetKeyDown(KeyCode.Alpha9)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.InsistedKeys);
         }
 
@@ -431,7 +432,7 @@ namespace Oncologie.Core
             GUILayout.Label("1 = keuze A (vuilbak)     2 = keuze B (aan Luc)");
             GUILayout.Label("3 = einde slecht           4 = einde goed");
             GUILayout.Label("5 = herstart                 6 = kaarsjes overslaan");
-            GUILayout.Label("Zwarte kamer: 7 = proloog  8 = slecht  9 = goed");
+            GUILayout.Label("Door de jaren: 7 = slecht  8 = goed   (9 = oude zwarte kamer)");
             GUILayout.Label("Klik = pakken/loslaten · E = gebruiken · scroll = afstand");
             GUILayout.Label("Esc = muiscursor vrijgeven");
             GUILayout.EndArea();

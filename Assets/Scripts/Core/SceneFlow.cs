@@ -23,8 +23,13 @@ namespace Oncologie.Core
         /// <summary>De abstracte zwarte kamer "De Draad" (proloog vóór de keuken, finale na de darm).</summary>
         public const string TimelineScene = "Timeline_DeDraad";
         public enum TimelinePart { None, Prologue, Finale }
-        /// <summary>Na de darm eerst de finale in de zwarte kamer, dan pas de outro in de keuken.</summary>
-        public static bool TimelineAfterColon = true;
+        /// <summary>Oud: na de darm de finale in de zwarte kamer. Staat uit; de zwarte kamer blijft bereikbaar via het testmenu.</summary>
+        public static bool TimelineAfterColon = false;
+
+        /// <summary>"De keuken door de jaren": de tijdsprong tussen de darm en de outro.</summary>
+        public const string YearsScene = "Keuken_Tijdsprong";
+        /// <summary>Na de darm eerst de keuken door de jaren, dan pas de outro.</summary>
+        public static bool YearsAfterColon = true;
         private static TimelinePart _timelineRequest;
 
         /// <summary>Keuze van de speler in de keuken, blijft bewaard over scene-loads heen.</summary>
@@ -60,10 +65,18 @@ namespace Oncologie.Core
             return p;
         }
 
-        /// <summary>Einde van de darmrit: finale in de zwarte kamer (indien in Build Settings), anders meteen de outro.</summary>
+        /// <summary>Laadt "de keuken door de jaren" voor een keuze (ook gebruikt door het testmenu).</summary>
+        public static void LoadYears(ScreeningChoice choice)
+        {
+            if (choice != ScreeningChoice.None) PlayerChoice = choice;
+            Load(YearsScene);
+        }
+
+        /// <summary>Einde van de darmrit: de keuken door de jaren (indien in Build Settings), anders meteen de outro.</summary>
         private static void ColonFinished()
         {
-            if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
+            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene)) LoadYears(PlayerChoice);
+            else if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
             else ReturnToIrl();
         }
 
