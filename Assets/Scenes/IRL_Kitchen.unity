@@ -15945,8 +15945,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Oncologie.Dialogue.VRSubtitleFollower
   distance: 1.75
-  heightOffset: -0.32
+  panelHeightBelowEyes: -0.66
   followSpeed: 6
+  panel: {fileID: 0}
+  drawOnTop: 1
+  focusMaxAngle: 55
 --- !u!1 &927419509
 GameObject:
   m_ObjectHideFlags: 0
@@ -23869,6 +23872,7 @@ MonoBehaviour:
   trashZone: {fileID: 927419512}
   marcCard: {fileID: 664465942}
   transition: {fileID: 1393242300}
+  colonScene: Colon_Immersive_Walk
   rewindClock: {fileID: 90052656}
   rewindClockHighlight: {fileID: 90052654}
   setBirthday: {fileID: 554938947}

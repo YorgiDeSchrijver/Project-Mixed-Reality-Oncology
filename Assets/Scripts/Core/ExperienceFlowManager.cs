@@ -388,6 +388,9 @@ namespace Oncologie.Core
             if (Input.GetKeyDown(KeyCode.Alpha4)) SceneFlow.LoadOutro(ScreeningChoice.InsistedKeys);
             if (Input.GetKeyDown(KeyCode.Alpha5)) { SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
             if (Input.GetKeyDown(KeyCode.Alpha6)) SkipToEnvelope();
+            if (Input.GetKeyDown(KeyCode.Alpha7)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Prologue, ScreeningChoice.None);
+            if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.IgnoredTrash);
+            if (Input.GetKeyDown(KeyCode.Alpha9)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.InsistedKeys);
         }
 
         private void DebugChoose(ScreeningChoice c)
@@ -418,11 +421,12 @@ namespace Oncologie.Core
                 GUI.Label(new Rect(10, 8, 300, 22), "<color=#ffffffaa>[Tab] testmenu</color>");
                 return;
             }
-            GUILayout.BeginArea(new Rect(10, 10, 330, 230), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 330, 270), GUI.skin.box);
             GUILayout.Label($"<b>ONCOLOGIE – IRL test</b>   fase: <color=yellow>{currentState}</color>   keuze: {playerChoice}");
             GUILayout.Label("1 = keuze A (vuilbak)     2 = keuze B (aan Luc)");
             GUILayout.Label("3 = einde slecht           4 = einde goed");
             GUILayout.Label("5 = herstart                 6 = kaarsjes overslaan");
+            GUILayout.Label("Zwarte kamer: 7 = proloog  8 = slecht  9 = goed");
             GUILayout.Label("Klik = pakken/loslaten · E = gebruiken · scroll = afstand");
             GUILayout.Label("Esc = muiscursor vrijgeven");
             GUILayout.EndArea();
