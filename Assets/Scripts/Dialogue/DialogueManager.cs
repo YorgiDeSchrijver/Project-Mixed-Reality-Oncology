@@ -193,7 +193,7 @@ namespace Oncologie.Dialogue
 
             Add("Intro", "Verjaardag van Luc, de speler komt binnen",
                 Luc("Ah, daar zijt ge! Ik dacht al dat ge mijn verjaardag vergeten waart.", 3.8f),
-                Luc("Achtenvijftig, hè. En nog geen enkele dag ziek geweest. Doe mij dat maar eens na.", 4.6f),
+                Luc("Zevenenvijftig, hè. En nog geen enkele dag ziek geweest. Doe mij dat maar eens na.", 4.6f),
                 Luc("Allez, gij hebt de vaste hand. Steekt gij de kaarskes eens aan? De aansteker ligt op tafel.", 5.2f));
 
             Add("Kaarsjes_Herinnering", "Speler steekt de kaarsjes niet aan",

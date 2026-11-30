@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using Oncologie.IRL;
@@ -6,53 +7,47 @@ using UnityEngine;
 namespace Oncologie.Timeline
 {
     /// <summary>
-    /// De rode levensdraad van Luc. Loopt als een leuning links naast de speler door de tijd (+Z = toekomst).
-    /// Hangt aan de wereld (die naar de speler toe schuift) en is met een kort "lijntje" aan de pols/hand van de speler geknoopt.
-    /// Kan trillen, van kleur veranderen, knappen en op het einde rond een kaars omhoog spiralen.
+    /// De levensdraad van Luc. Volgt een pad in "jaren" (t = 0 is nu, 1 = een jaar later, ...), in de zwarte kamer
+    /// een ring rondom de speler. Met een kort lijntje aan de pols/hand van de speler geknoopt, op het punt "nu".
+    /// Kan trillen, van kleur veranderen, groeien, knappen en op het einde verder spiralen (extra punten).
     /// </summary>
     public class TimelineThread : MonoBehaviour
     {
-        public float x = -0.55f;
-        public float y = 1.0f;
-        public float startZ = -25f;
-        public float radius = 0.012f;
+        public float radius = 0.014f;
+        public float step = 0.08f; // jaren tussen twee controlepunten
 
+        private Func<float, Vector3> _path;
         private Material _mat;
         private Mesh _mainMesh, _tailMesh, _tetherMesh;
         private Transform _tail, _tetherGo;
-        private readonly List<Vector3> _main = new List<Vector3>();
+        private readonly List<Vector3> _pts = new List<Vector3>();
         private readonly List<Vector3> _tailPts = new List<Vector3>();
-        private float _endZ = 50f;
-        private List<Vector3> _extra; // extra punten na het einde (spiraal rond de kaars), lokaal
-        private bool _broken;
-        private float _breakZ;
-        private float _tremble;
-        private bool _dirty = true;
+        private float _start, _end;
+        private List<Vector3> _extra;
+        private bool _broken, _dirty = true;
+        private float _breakT, _tremble;
 
-        /// <summary>De hand/pols van de speler waar de draad aan vastzit (wereldruimte).</summary>
         public Transform Hand { get; set; }
-        /// <summary>Waar de speler "nu" staat op de tijdlijn (lokale z).</summary>
-        public float NowZ { get; set; }
+        public float NowT { get; set; }
         public Color Color { get; private set; }
+        public float End => _end;
 
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
-        private static readonly int FillId = Shader.PropertyToID("_Fill");
         private static readonly int AlphaId = Shader.PropertyToID("_Alpha");
 
-        public void Init(Color color, float endZ)
+        public void Init(Func<float, Vector3> path, float start, float end, Color color, float fill = 0.85f)
         {
-            _endZ = endZ;
+            _path = path; _start = start; _end = end;
             _mat = new Material(Resources.Load<Shader>("IRL/Hologram")) { name = "M_Thread (runtime)" };
-            _mat.SetFloat(FillId, 0.85f);
+            _mat.SetFloat("_Fill", fill);
             _mat.SetFloat("_RimPower", 1.2f);
             _mat.SetFloat("_Lines", 0f);
             _mat.SetFloat("_ScanY", -100f);
             SetColor(color);
-
-            _mainMesh = MakeRenderer("Thread", transform, out _);
-            _tailMesh = MakeRenderer("Thread_Tail", transform, out _tail);
+            _mainMesh = MakeRenderer("Draad", transform, out _);
+            _tailMesh = MakeRenderer("Draad_Staart", transform, out _tail);
             _tail.gameObject.SetActive(false);
-            _tetherMesh = MakeRenderer("Thread_Tether", null, out _tetherGo); // wereldruimte, beweegt niet mee met de tijd
+            _tetherMesh = MakeRenderer("Draad_Pols", null, out _tetherGo);
             _dirty = true;
         }
 
@@ -71,55 +66,36 @@ namespace Oncologie.Timeline
             return mesh;
         }
 
-        public Vector3 PointAt(float z)
-        {
-            return new Vector3(x + 0.05f * Mathf.Sin(z * 0.45f), y + 0.06f * Mathf.Sin(z * 0.31f + 1f), z);
-        }
+        public Vector3 PointAt(float t) => _path(t);
+        public Vector3 WorldAt(float t) => transform.TransformPoint(_path(t));
 
-        public void SetColor(Color c)
-        {
-            Color = c;
-            if (_mat != null) _mat.SetColor(ColorId, c);
-        }
-
+        public void SetColor(Color c) { Color = c; if (_mat != null) _mat.SetColor(ColorId, c); }
         public void SetAlpha(float a) { if (_mat != null) _mat.SetFloat(AlphaId, a); }
-        public void SetEnd(float z) { _endZ = z; _dirty = true; }
-        public float EndZ => _endZ;
+        public void SetEnd(float t) { _end = t; _dirty = true; }
         public void SetTremble(float amount) { _tremble = amount; _dirty = true; }
         public void SetExtra(List<Vector3> localPoints) { _extra = localPoints; _dirty = true; }
+        public void HideTether() { Hand = null; }
 
         public IEnumerator ColorTo(Color to, float duration)
         {
             Color from = Color;
             float t = 0f;
-            while (t < duration)
-            {
-                t += Time.deltaTime;
-                SetColor(Color.Lerp(from, to, t / duration));
-                yield return null;
-            }
+            while (t < duration) { t += Time.deltaTime; SetColor(Color.Lerp(from, to, t / duration)); yield return null; }
             SetColor(to);
         }
 
-        public IEnumerator GrowTo(float z, float duration)
+        public IEnumerator GrowTo(float t1, float duration)
         {
-            float from = _endZ, t = 0f;
-            while (t < duration)
-            {
-                t += Time.deltaTime;
-                SetEnd(Mathf.Lerp(from, z, Mathf.SmoothStep(0, 1, t / duration)));
-                yield return null;
-            }
-            SetEnd(z);
+            float from = _end, t = 0f;
+            while (t < duration) { t += Time.deltaTime; SetEnd(Mathf.Lerp(from, t1, Mathf.SmoothStep(0, 1, t / duration))); yield return null; }
+            SetEnd(t1);
         }
 
-        /// <summary>
-        /// De draad knapt bij <paramref name="atZ"/>: beide uiteinden zwiepen weg en zakken door, de draad dooft.
-        /// </summary>
-        public IEnumerator Snap(float atZ, Color brokenColor)
+        /// <summary>Knapt bij jaar <paramref name="atT"/>: beide uiteinden zwiepen weg, de rest zakt door en dooft.</summary>
+        public IEnumerator Snap(float atT, Color brokenColor)
         {
             _broken = true;
-            _breakZ = atZ;
+            _breakT = atT;
             _tail.gameObject.SetActive(true);
             float t = 0f;
             Color from = Color;
@@ -127,36 +103,40 @@ namespace Oncologie.Timeline
             {
                 t += Time.deltaTime;
                 float k = Mathf.Clamp01(t / 2.6f);
-                // gedempte veer: snel wegzwiepen, uitslingeren, doorzakken
                 float whip = Mathf.Exp(-t * 2.2f) * Mathf.Sin(t * 14f);
-                float sag = Mathf.SmoothStep(0, 1, k);
-                BuildBroken(whip, sag);
+                BuildBroken(whip, Mathf.SmoothStep(0, 1, k));
                 SetColor(Color.Lerp(from, brokenColor, Mathf.Clamp01(k * 1.5f)));
                 yield return null;
             }
             BuildBroken(0f, 1f);
         }
 
+        private Vector3 Outward(Vector3 p) { var r = new Vector3(p.x, 0f, p.z); return r.sqrMagnitude > 1e-4f ? r.normalized : Vector3.forward; }
+
         private void BuildBroken(float whip, float sag)
         {
-            // Deel A: van het begin tot de breuk; het losse einde krult terug en zakt
-            _main.Clear();
-            for (float z = startZ; z < _breakZ - 0.01f; z += 1f) _main.Add(PointAt(z));
-            Vector3 endA = PointAt(_breakZ);
-            _main.Add(endA + new Vector3(0.25f * whip, -0.55f * sag - 0.2f * whip, -0.4f * sag));
-            MeshFactory.Tube(_main, radius, 6, _main.Count * 4, 1f, _mainMesh);
+            _pts.Clear();
+            for (float t = _start; t < _breakT - 0.001f; t += step) _pts.Add(_path(t));
+            Vector3 a = _path(_breakT);
+            _pts.Add(a + Outward(a) * (0.35f * whip) + Vector3.down * (0.6f * sag + 0.15f * whip));
+            Tube(_pts, _mainMesh, radius);
 
-            // Deel B: vanaf de breuk naar de toekomst; het begin zwiept vooruit en hangt slap naar beneden
             _tailPts.Clear();
-            Vector3 startB = PointAt(_breakZ);
-            _tailPts.Add(startB + new Vector3(-0.3f * whip, -0.7f * sag + 0.25f * whip, 0.6f * sag));
-            for (float z = _breakZ + 1f; z <= _endZ; z += 1f)
+            Vector3 b = _path(_breakT);
+            _tailPts.Add(b - Outward(b) * (0.35f * whip) + Vector3.down * (0.75f * sag - 0.2f * whip));
+            for (float t = _breakT + step; t <= _end; t += step)
             {
-                float droop = sag * 0.35f * Mathf.Exp(-(z - _breakZ) * 0.25f);
-                _tailPts.Add(PointAt(z) + Vector3.down * droop);
+                float droop = sag * 0.45f * Mathf.Exp(-(t - _breakT) * 0.9f);
+                _tailPts.Add(_path(t) + Vector3.down * droop);
             }
-            if (_tailPts.Count < 2) _tailPts.Add(PointAt(_endZ));
-            MeshFactory.Tube(_tailPts, radius, 6, _tailPts.Count * 4, 1f, _tailMesh);
+            if (_tailPts.Count < 2) _tailPts.Add(_path(_end));
+            Tube(_tailPts, _tailMesh, radius * 0.85f);
+        }
+
+        private static void Tube(List<Vector3> pts, Mesh mesh, float r)
+        {
+            if (pts.Count < 2) { mesh.Clear(); return; }
+            MeshFactory.Tube(pts, r, 6, Mathf.Clamp(pts.Count * 2, 8, 640), 1f, mesh);
         }
 
         private void LateUpdate()
@@ -169,37 +149,33 @@ namespace Oncologie.Timeline
 
         private void RebuildMain()
         {
-            _main.Clear();
+            _pts.Clear();
             float tt = Time.time;
-            for (float z = startZ; z < _endZ; z += 1f)
+            for (float t = _start; t < _end; t += step)
             {
-                Vector3 p = PointAt(z);
+                Vector3 p = _path(t);
                 if (_tremble > 0f)
                 {
-                    float near = Mathf.Exp(-Mathf.Abs(z - NowZ - 3f) * 0.2f);
-                    p += new Vector3(Mathf.Sin(tt * 37f + z * 3f), Mathf.Sin(tt * 29f + z * 2.3f), 0f) * _tremble * near;
+                    float near = Mathf.Exp(-Mathf.Abs(t - NowT - 0.6f) * 0.8f);
+                    p += new Vector3(Mathf.Sin(tt * 37f + t * 9f), Mathf.Sin(tt * 29f + t * 7f), Mathf.Sin(tt * 31f + t * 5f)) * _tremble * near;
                 }
-                _main.Add(p);
+                _pts.Add(p);
             }
-            _main.Add(PointAt(_endZ));
-            if (_extra != null) _main.AddRange(_extra);
-            if (_main.Count < 2) return;
-            MeshFactory.Tube(_main, radius, 6, Mathf.Min(_main.Count * 4, 600), 1f, _mainMesh);
+            _pts.Add(_path(_end));
+            if (_extra != null) _pts.AddRange(_extra);
+            Tube(_pts, _mainMesh, radius);
         }
 
-        /// <summary>Het korte lijntje van de hand van de speler naar de draad.</summary>
         private void UpdateTether()
         {
             if (Hand == null) { _tetherGo.gameObject.SetActive(false); return; }
             _tetherGo.gameObject.SetActive(true);
             Vector3 a = Hand.position;
-            Vector3 b = transform.TransformPoint(PointAt(NowZ + 0.9f));
-            Vector3 mid = Vector3.Lerp(a, b, 0.5f) + Vector3.down * 0.12f;
+            Vector3 b = WorldAt(NowT);
+            Vector3 mid = Vector3.Lerp(a, b, 0.5f) + Vector3.down * 0.15f;
             var pts = new List<Vector3> { a, Vector3.Lerp(a, mid, 0.6f), mid, b };
-            MeshFactory.Tube(pts, radius * 0.8f, 6, 16, 1f, _tetherMesh);
+            MeshFactory.Tube(pts, radius * 0.7f, 6, 16, 1f, _tetherMesh);
         }
-
-        public void HideTether() { Hand = null; }
 
         private void OnDestroy()
         {

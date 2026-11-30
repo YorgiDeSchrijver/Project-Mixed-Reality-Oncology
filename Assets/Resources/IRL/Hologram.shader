@@ -12,6 +12,7 @@ Shader "Oncologie/Hologram"
         _ScanY ("Scanlijn hoogte (wereld Y)", Float) = -100
         _ScanWidth ("Scanlijn breedte", Float) = 0.05
         _Lines ("Fijne lijntjes per meter", Float) = 90
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull (0 = beide kanten, voor als je erin staat)", Float) = 2
     }
     SubShader
     {
@@ -22,7 +23,7 @@ Shader "Oncologie/Hologram"
             Tags { "LightMode"="UniversalForward" }
             Blend One One
             ZWrite Off
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex vert

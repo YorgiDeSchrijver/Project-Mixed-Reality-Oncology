@@ -25,6 +25,7 @@ public static class TimelineSceneBuilder
     private const string AudioDir = "Assets/Audio/Timeline";
     private const string VolumePath = "Assets/Settings/Timeline_Volume.asset";
     private const string LucModel = "Assets/an-elderly-man/source/an elderly man/untitled.fbx";
+    private const string WaveFbx = "Assets/an-elderly-man/Waving.fbx";
 
     [MenuItem("Oncologie/Bouw zwarte kamer (De Draad)")]
     public static void Build()
@@ -69,6 +70,7 @@ public static class TimelineSceneBuilder
         var dir = mgr.AddComponent<TimelineDirector>();
         dir.sound = audio;
         dir.figureModel = AssetDatabase.LoadAssetAtPath<GameObject>(LucModel);
+        dir.waveClip = AssetDatabase.LoadAllAssetsAtPath(WaveFbx).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__"));
 
         // Vloer (onzichtbaar) zodat de desktop-speler en teleport ergens op staan
         var floor = new GameObject("Vloer_Collider");
