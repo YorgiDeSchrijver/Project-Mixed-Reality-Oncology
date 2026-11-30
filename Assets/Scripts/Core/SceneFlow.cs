@@ -15,7 +15,10 @@ namespace Oncologie.Core
     {
         // Moeten overeenkomen met de scènenamen in Build Settings.
         public const string IrlScene = "IRL_Kitchen";
-        public const string ColonScene = "DevScene - Lowie";
+        public const string DefaultColonScene = "DevScene - Lowie";
+
+        /// <summary>Darmscène die geladen wordt. Instelbaar via ExperienceFlowManager (Inspector: "Colon Scene").</summary>
+        public static string ColonScene { get; set; } = DefaultColonScene;
 
         /// <summary>Keuze van de speler in de keuken, blijft bewaard over scene-loads heen.</summary>
         public static ScreeningChoice PlayerChoice { get; private set; } = ScreeningChoice.None;
@@ -26,8 +29,9 @@ namespace Oncologie.Core
         private static bool _loading;
         private static bool _enteredFromIrl;
 
-        public static void LoadColon(ScreeningChoice choice)
+        public static void LoadColon(ScreeningChoice choice, string sceneName = null)
         {
+            if (!string.IsNullOrEmpty(sceneName)) ColonScene = sceneName;
             PlayerChoice = choice;
             ReturningFromColon = false;
             _enteredFromIrl = true;

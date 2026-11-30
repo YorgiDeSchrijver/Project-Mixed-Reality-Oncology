@@ -45,6 +45,8 @@ namespace Oncologie.Core
         public DropZone trashZone;
         public LookAtTrigger marcCard;
         public ColonTransition transition;
+        [Tooltip("Naam van de darmscène die na de overgang geladen wordt (moet in Build Settings staan).")]
+        public string colonScene = SceneFlow.DefaultColonScene;
         public ClickableObject rewindClock;
         public Highlighter rewindClockHighlight;
 
@@ -257,8 +259,8 @@ namespace Oncologie.Core
             SetState(ExperienceState.TransitionToColon);
             HintDisplay.Hide();
             var choice = playerChoice;
-            if (transition != null) transition.Play(() => SceneFlow.LoadColon(choice));
-            else SceneFlow.LoadColon(choice);
+            if (transition != null) transition.Play(() => SceneFlow.LoadColon(choice, colonScene));
+            else SceneFlow.LoadColon(choice, colonScene);
         }
 
         // =====================================================================
