@@ -14,7 +14,7 @@ namespace Oncologie.Dialogue
         [Header("Afstand & Positie")]
         [SerializeField] private float distance = 1.5f;
         [Tooltip("Hoogte van het midden van het ondertitelpaneel t.o.v. de ogen (negatief = lager).")]
-        [SerializeField] private float panelHeightBelowEyes = -0.44f;
+        [SerializeField] private float panelHeightBelowEyes = -0.66f;
         [SerializeField] private float followSpeed = 6.0f;
         [Tooltip("Het paneel dat op de gewenste hoogte moet komen. Leeg = 'Subtitle_Panel' of het eerste Image-kind.")]
         [SerializeField] private RectTransform panel;
