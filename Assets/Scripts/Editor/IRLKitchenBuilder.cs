@@ -732,7 +732,13 @@ public static class IRLKitchenBuilder
             lucGo.transform.localScale = Vector3.one;
             var lb2 = new Bounds(lucGo.transform.position, Vector3.zero);
             foreach (var rr in lucGo.GetComponentsInChildren<SkinnedMeshRenderer>()) if (rr.gameObject.activeInHierarchy && !rr.name.Contains("backpack")) lb2.Encapsulate(rr.bounds);
-            if (lb2.size.y > 0.5f)
+            // Ready Player Me-model (huidige Luc): skinned bounds zijn ruim, dus meten tot het "HeadTop_End"-bot.
+            var headTop = FindDeep(lucGo.transform, "HeadTop_End");
+            if (headTop != null && headTop.position.y - lucGo.transform.position.y > 0.5f)
+            {
+                lucGo.transform.localScale = Vector3.one * (1.75f / (headTop.position.y - lucGo.transform.position.y));
+            }
+            else if (lb2.size.y > 0.5f)
             {
                 lucGo.transform.localScale = Vector3.one * (1.75f / lb2.size.y);
                 lb2 = new Bounds(lucGo.transform.position, Vector3.zero);
@@ -880,7 +886,13 @@ public static class IRLKitchenBuilder
             rig.desktopPlayer.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation);
             rig.desktopPlayer.transform.localScale = Vector3.one;
         }
-        if (rig.xrRig != null) { rig.xrRig.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation); rig.xrRig.SetActive(false); }
+        if (rig.xrRig != null)
+        {
+            rig.xrRig.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation);
+            var origin = rig.xrRig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            if (origin != null) origin.RequestedTrackingOriginMode = Unity.XR.CoreUtils.XROrigin.TrackingOriginMode.Floor; // echte lengte van de speler
+            rig.xrRig.SetActive(false);
+        }
 
         // Transitie
         var tr = GetOrAdd<ColonTransition>(gm);
@@ -910,6 +922,12 @@ public static class IRLKitchenBuilder
     {
         var c = go.GetComponent<T>();
         return c != null ? c : go.AddComponent<T>();
+    }
+
+    private static Transform FindDeep(Transform root, string name)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+        return null;
     }
 
     private static GameObject FindInactive(string name)

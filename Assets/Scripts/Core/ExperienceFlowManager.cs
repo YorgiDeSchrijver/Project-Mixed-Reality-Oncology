@@ -45,6 +45,8 @@ namespace Oncologie.Core
         public DropZone trashZone;
         public LookAtTrigger marcCard;
         public ColonTransition transition;
+        [Tooltip("Naam van de darmscène die na de overgang geladen wordt (moet in Build Settings staan).")]
+        public string colonScene = SceneFlow.DefaultColonScene;
         public ClickableObject rewindClock;
         public Highlighter rewindClockHighlight;
 
@@ -134,6 +136,7 @@ namespace Oncologie.Core
             ScreenFader.Instance.SetImmediate(1f);
             yield return new WaitForSeconds(0.5f);
             yield return ScreenFader.Instance.Fade(0f, 2.5f);
+            if (luc != null) luc.PlayGesture("Wave", 0.2f);          // "Ah, daar zijt ge!"
             yield return Seq("Intro");
 
             // --- Kaarsjes aansteken ---
@@ -169,6 +172,7 @@ namespace Oncologie.Core
             if (_marcSeen) yield return Seq("Marc");
 
             // --- De envelop ---
+            if (luc != null) luc.PlayGesture("Dismiss", 9.6f);       // "Ik voel mij kiplekker. Wat moet ik daarmee?"
             yield return Seq("Envelop_Intro");
             SetState(ExperienceState.Envelope);
             if (envelope != null) { envelope.SetInteractable(true); envelope.ShowHint(true); }
@@ -199,6 +203,7 @@ namespace Oncologie.Core
             HintDisplay.Show(VR
                 ? "Trigger = brief lezen.  Geef de envelop aan Luc (houd hem bij zijn hand) of gooi hem in de vuilbak."
                 : "E / rechtermuis = brief lezen.  Houd de envelop bij Luc's hand om hem te geven, of boven de vuilbak om hem weg te gooien.");
+            if (luc != null) luc.PlayGesture("Dismiss", 4.3f);       // "Gooi hem gerust in de vuilbak."
             yield return Seq("Envelop_Gepakt");
 
             t = 0;
@@ -207,6 +212,7 @@ namespace Oncologie.Core
                 t += Time.deltaTime;
                 if (t > choiceFallbackAfter)
                 {
+                    if (luc != null) luc.PlayGesture("Dismiss", 0.2f); // "Kom, leg die brief maar weg."
                     yield return Seq("Keuze_Timeout");
                     if (!envelope.Delivered && trashZone != null) envelope.DeliverTo(trashZone);
                     break;
@@ -239,6 +245,7 @@ namespace Oncologie.Core
             if (trashZone != null) trashZone.Armed = false;
             if (DialogueManager.Instance != null) DialogueManager.Instance.StopCurrent();
             onChoiceMade?.Invoke(choice);
+            if (luc != null && choice == ScreeningChoice.IgnoredTrash) luc.PlayGesture("Dismiss", 0.2f); // "Zie ge wel. Weg ermee."
 
             yield return Seq(sequence);
             yield return new WaitForSeconds(0.6f);
@@ -257,8 +264,8 @@ namespace Oncologie.Core
             SetState(ExperienceState.TransitionToColon);
             HintDisplay.Hide();
             var choice = playerChoice;
-            if (transition != null) transition.Play(() => SceneFlow.LoadColon(choice));
-            else SceneFlow.LoadColon(choice);
+            if (transition != null) transition.Play(() => SceneFlow.LoadColon(choice, colonScene));
+            else SceneFlow.LoadColon(choice, colonScene);
         }
 
         // =====================================================================
@@ -283,7 +290,7 @@ namespace Oncologie.Core
 
             yield return new WaitForSeconds(0.6f);
             yield return ScreenFader.Instance.ShowTitle(good ? "Twee jaar later" : "Drie jaar later",
-                                                        good ? "Luc wordt 60." : "Dezelfde keuken.", 2.6f);
+                                                        good ? "Luc wordt 59." : "Dezelfde keuken.", 2.6f);
             yield return ScreenFader.Instance.Fade(0f, 2.5f);
             yield return new WaitForSeconds(good ? 0.5f : 2.5f); // in het slechte einde: eerst de stilte laten spreken
             yield return Seq(good ? "Einde_Goed" : "Einde_Slecht");
@@ -386,6 +393,9 @@ namespace Oncologie.Core
             if (Input.GetKeyDown(KeyCode.Alpha4)) SceneFlow.LoadOutro(ScreeningChoice.InsistedKeys);
             if (Input.GetKeyDown(KeyCode.Alpha5)) { SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
             if (Input.GetKeyDown(KeyCode.Alpha6)) SkipToEnvelope();
+            if (Input.GetKeyDown(KeyCode.Alpha7)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Prologue, ScreeningChoice.None);
+            if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.IgnoredTrash);
+            if (Input.GetKeyDown(KeyCode.Alpha9)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.InsistedKeys);
         }
 
         private void DebugChoose(ScreeningChoice c)
@@ -416,11 +426,12 @@ namespace Oncologie.Core
                 GUI.Label(new Rect(10, 8, 300, 22), "<color=#ffffffaa>[Tab] testmenu</color>");
                 return;
             }
-            GUILayout.BeginArea(new Rect(10, 10, 330, 230), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 330, 270), GUI.skin.box);
             GUILayout.Label($"<b>ONCOLOGIE – IRL test</b>   fase: <color=yellow>{currentState}</color>   keuze: {playerChoice}");
             GUILayout.Label("1 = keuze A (vuilbak)     2 = keuze B (aan Luc)");
             GUILayout.Label("3 = einde slecht           4 = einde goed");
             GUILayout.Label("5 = herstart                 6 = kaarsjes overslaan");
+            GUILayout.Label("Zwarte kamer: 7 = proloog  8 = slecht  9 = goed");
             GUILayout.Label("Klik = pakken/loslaten · E = gebruiken · scroll = afstand");
             GUILayout.Label("Esc = muiscursor vrijgeven");
             GUILayout.EndArea();

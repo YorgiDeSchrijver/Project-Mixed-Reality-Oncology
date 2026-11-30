@@ -21,7 +21,9 @@ public sealed class SampleSceneTestPlayer : MonoBehaviour
     [SerializeField] private float gravity = -9.81f;
 
     [Header("Interactie")]
-    [SerializeField] private float reach = 2.2f;
+    [SerializeField] private float grabReach = 4f;
+    [Tooltip("Straal van de 'richt-buis': kleine voorwerpen (aansteker) zijn zo makkelijker te raken.")]
+    [SerializeField] private float aimRadius = 0.08f;
     [SerializeField] private float holdDistance = 0.6f;
     [SerializeField] private Vector2 holdRange = new Vector2(0.3f, 1.2f);
 
@@ -117,7 +119,7 @@ public sealed class SampleSceneTestPlayer : MonoBehaviour
 
         Ray ray = Cursor.lockState == CursorLockMode.Locked ? new Ray(_camT.position, _camT.forward) : _cam.ScreenPointToRay(Input.mousePosition);
         InteractableItem lookItem = null; ClickableObject lookClick = null;
-        if (_held == null && Physics.Raycast(ray, out var hit, reach, ~0, QueryTriggerInteraction.Ignore))
+        if (_held == null && AimCast(ray, out var hit))
         {
             lookItem = hit.collider.GetComponentInParent<InteractableItem>();
             if (lookItem != null && !lookItem.Interactable) lookItem = null;
@@ -160,6 +162,37 @@ public sealed class SampleSceneTestPlayer : MonoBehaviour
         }
         else _lookHint = "";
     }
+
+    /// <summary>Eerst een exacte straal; mist die een voorwerp, dan een dikkere straal zodat kleine dingen ook vanop afstand lukken.</summary>
+    private bool AimCast(Ray ray, out RaycastHit hit)
+    {
+        // Eigen lichaam (CharacterController) en vastgehouden voorwerp negeren: anders blokkeert je eigen capsule
+        // de straal als je naar beneden kijkt (bv. naar de aansteker op tafel).
+        bool direct = false;
+        hit = default;
+        float best = float.MaxValue;
+        foreach (var h in Physics.RaycastAll(ray, grabReach, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (IsOwn(h.collider) || h.distance >= best) continue;
+            best = h.distance; hit = h; direct = true;
+        }
+        if (direct && (hit.collider.GetComponentInParent<InteractableItem>() != null || hit.collider.GetComponentInParent<ClickableObject>() != null))
+            return true;
+        foreach (var h in Physics.SphereCastAll(ray, aimRadius, grabReach, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (IsOwn(h.collider)) continue;
+            if (direct && h.distance > hit.distance + 0.3f) continue; // niet door muren heen
+            if (h.collider.GetComponentInParent<InteractableItem>() != null || h.collider.GetComponentInParent<ClickableObject>() != null)
+            {
+                hit = h;
+                return true;
+            }
+        }
+        return direct;
+    }
+
+    private bool IsOwn(Collider c) =>
+        c.transform.IsChildOf(transform) || (_held != null && c.transform.IsChildOf(_held.transform));
 
     private void DropHeld()
     {
