@@ -9,21 +9,22 @@ using UnityEngine.XR;
 namespace Oncologie.Timeline
 {
     /// <summary>
-    /// "De Draad" – de abstracte zwarte kamer, volledig 360°.
+    /// "De Draad" – de abstracte zwarte kamer.
     ///
-    /// De tijd is een RING rondom de speler: 57 staat voor je, de toekomst loopt rond je heen (achter je rug),
-    /// het verleden komt uit de diepte onder je voeten omhoog. Je staat stil op een doorzichtige schijf en draait
-    /// zelf mee met "nu" (een lichtparel op de draad, met een lijntje aan je pols). Geluiden komen uit de richting
-    /// waar iets gebeurt, zodat je weet waar je moet kijken.
+    /// Het beeld: Luc's leven is één rode draad die naast je vooruit de duisternis in loopt. Jij houdt het begin vast
+    /// (een lijntje aan je pols). Verder op de draad wachten gouden momenten uit zijn toekomst. Op de draad zit een
+    /// KNOOP: de poliep. Je hoort hem kloppen; Luc voelt hem niet.
     ///
-    /// PROLOOG (de haak, vóór de keuken): je staat ÍN een reusachtige gouden Luc. Boven je klopt zijn hart, rond je
-    ///   kronkelt zijn dikke darm, vlak bij je voeten klopt een rood puntje. Hij krimpt tot een gewone man voor je.
-    ///   De draad verschijnt rondom je, zijn toekomst licht op in een kring. "Die iemand… ben jij." Trek aan de draad.
-    /// FINALE (na de darm): je volgt de draad rondom je. Bij de vork (de envelop) trek je aan de draad en het BREEKT:
-    ///   - slecht: donder van boven, bliksem, de draad knapt en glipt uit je hand, as valt rondom, de poliep zakt onder
-    ///     je voeten en groeit, de toekomst rondom je valt tot stof, het hart onder je stopt, een rouwkaart.
-    ///   - goed: een gouden arts haalt de poliep weg, de draad wordt goud, fanfare en vuurwerk rondom en boven je,
-    ///     de toekomst licht op rondom je, de draad spiraalt omhoog naar een vlam boven je hoofd, de familie zwaait rondom.
+    /// PROLOOG (de haak, vóór de keuken): Luc in het donker aan het einde van jouw draad. De knoop. Zijn toekomst licht
+    ///   op verderop. "Vandaag beslist iemand hoe lang die draad nog is. Die iemand… ben jij." Je trekt aan de draad.
+    /// FINALE (na de darm): je schuift met de tijd mee naar de knoop. Daar ligt de envelop. Je trekt aan de draad en:
+    ///   - SLECHT: de knoop zwelt op, donder, bliksem slaat in, de draad KNAPT. Het stuk naar de toekomst valt weg in
+    ///     het donker, alles wat verderop lag dooft uit – er ís geen toekomst meer om naartoe te gaan. Dan begint het
+    ///     losse eind aan jouw kant te smeulen: een gloeiend lontje brandt langzaam terug naar je pols en laat as achter,
+    ///     terwijl het hart vertraagt. Als het je hand bereikt: stilte.
+    ///   - GOED: een gouden arts ontknoopt de poliep. Vanaf daar loopt goud over de draad naar beide kanten, fanfare,
+    ///     vuurwerk. Je reist verder en elk moment licht op als je het bereikt, tot de draad rond een kaars van 70 omhoog
+    ///     klimt en de vlam ontsteekt.
     /// Daarna terug naar de keuken (bestaande outro).
     /// Test: Tab = menu (1 slecht, 2 goed, 3 proloog, 4 keuken, F = 4× sneller).
     /// </summary>
@@ -40,77 +41,55 @@ namespace Oncologie.Timeline
         public SceneFlow.TimelinePart defaultPart = SceneFlow.TimelinePart.Prologue;
         public ScreeningChoice defaultChoice = ScreeningChoice.IgnoredTrash;
 
-        // ---- het verhaal in jaren
-        private const int Age0 = 57;            // Luc is vandaag 57
-        private const int AgeEnd = 70;          // de draad (goed einde) loopt tot 70
-        private const float ForkT = 0.55f;      // het moment van de envelop
-        private const float DeathT = 3.4f;      // slecht einde: hier rafelt de draad af
-        private static float T(int age) => age - Age0;
-
-        // ---- de ring
-        private const float RingRadius = 1.75f;
-        private const float RingHeight = 1.05f;
-        private const float DegPerYear = 25f;   // 57 = recht voor je, 70 = 325° (links-voor), de rest loopt achter je
-        private const float TableauRadius = 3.4f;
-        private const float SceneOffset = 11f;  // scènes staan iets naast hun jaartal, zodat het label ze niet bedekt
+        private const int Age0 = 57, AgeEnd = 70;
+        private const float ForkZ = 5f;    // de knoop / de envelop
+        private const float CandleZ = 41f;
 
         private static readonly Color NarratorColor = new Color(1f, 0.82f, 0.35f);
         private static readonly Color ThreadRed = new Color(1f, 0.12f, 0.08f);
         private static readonly Color ThreadGold = new Color(1f, 0.78f, 0.3f);
-        private static readonly Color ThreadDead = new Color(0.25f, 0.06f, 0.05f);
+        private static readonly Color AshColor = new Color(0.16f, 0.14f, 0.13f);
+        private static readonly Color Ember = new Color(1f, 0.45f, 0.1f);
 
-        private Transform _world, _cam, _hand, _bead;
-        private TimelineThread _thread, _ghost;
+        /// <summary>Plaats (lokale z) van een leeftijd op de draad. Belangrijke momenten krijgen meer ruimte.</summary>
+        private static float YearZ(float age)
+        {
+            float[] ages = { 57, 58, 60, 62, 65, 70 };
+            float[] zs = { 0f, 9f, 15f, 21f, 28f, 38f };
+            if (age <= ages[0]) return zs[0];
+            for (int i = 1; i < ages.Length; i++)
+                if (age <= ages[i]) return Mathf.Lerp(zs[i - 1], zs[i], Mathf.InverseLerp(ages[i - 1], ages[i], age));
+            return zs[zs.Length - 1];
+        }
+
+        private Transform _world, _cam, _hand;
+        private TimelineThread _thread;
         private float _now;
-        private bool _fast, _menu;
-        private Transform _polyp;
-        private bool _polypRides;
+        private bool _fast, _menu, _prevXrPress;
+        private Transform _knot;
+        private Material _knotMat;
         private float _heartInterval;
         private Transform _heartSource;
         private Coroutine _heartRoutine;
         private AudioSource _pad, _air, _drone;
         private ParticleSystem _dust;
-        private bool _prevXrPress;
 
         private class Tableau
         {
             public int age;
-            public float angle;
+            public float z;
             public readonly List<GoldFigure> figures = new List<GoldFigure>();
             public readonly List<Renderer> props = new List<Renderer>();
             public CanvasGroup label;
-            public Vector3 Center => new Vector3(Mathf.Sin(angle * Mathf.Deg2Rad), 0f, Mathf.Cos(angle * Mathf.Deg2Rad)) * TableauRadius;
+            public Vector3 anchor;
         }
 
         private readonly List<Tableau> _tableaux = new List<Tableau>();
+        private readonly List<Transform> _yearMarkers = new List<Transform>();
         private readonly List<CanvasGroup> _yearLabels = new List<CanvasGroup>();
+        private readonly List<float> _yearLabelMax = new List<float>();
         private GameObject _envelope;
         private ParticleSystem _flame;
-
-        // =====================================================================
-        // Pad van de draad
-        // =====================================================================
-
-        private static float AngleOf(float t) => t * DegPerYear;
-
-        /// <summary>Punt op de draad voor jaar t (0 = 57). Vóór 0 komt de draad uit de diepte omhoog (het verleden).</summary>
-        private static Vector3 Path(float t)
-        {
-            float a = AngleOf(t) * Mathf.Deg2Rad;
-            float r = RingRadius;
-            float y = RingHeight + 0.05f * Mathf.Sin(t * 2.1f);
-            if (t < 0f) { y = RingHeight + t * 1.5f; r = RingRadius + (-t) * 0.25f; }
-            return new Vector3(Mathf.Sin(a) * r, y, Mathf.Cos(a) * r);
-        }
-
-        private static Vector3 OnCircle(float angleDeg, float radius, float y = 0f)
-        {
-            float a = angleDeg * Mathf.Deg2Rad;
-            return new Vector3(Mathf.Sin(a) * radius, y, Mathf.Cos(a) * radius);
-        }
-
-        /// <summary>Kijkrichting (yaw) van een figuur op deze hoek die naar het midden (de speler) kijkt.</summary>
-        private static float FaceCenter(float angleDeg) => angleDeg + 180f;
 
         // =====================================================================
         // Opstart
@@ -160,7 +139,7 @@ namespace Oncologie.Timeline
             _hand = null;
             if (PlayerRigSelector.IsVR && PlayerRigSelector.ActiveRig != null)
                 foreach (var t in PlayerRigSelector.ActiveRig.GetComponentsInChildren<Transform>())
-                    if (t.name.Contains("Right") && t.name.Contains("Controller")) { _hand = t; break; }
+                    if (t.name.Contains("Left") && t.name.Contains("Controller")) { _hand = t; break; } // draad loopt links
             if (_hand == null && _cam != null)
             {
                 _hand = new GameObject("Pols (desktop)").transform;
@@ -175,101 +154,100 @@ namespace Oncologie.Timeline
 
         private void BuildWorld(SceneFlow.TimelinePart part)
         {
-            _world = new GameObject("Wereld").transform;
+            _world = new GameObject("Wereld (schuift door de tijd)").transform;
 
-            // Doorzichtige vloer: alleen gouden cirkels, zodat je ook naar beneden de diepte in kijkt
-            var rimMat = WorldUI.Unlit(new Color(0.9f, 0.62f, 0.22f), false, true);
-            var faint = WorldUI.Unlit(new Color(0.35f, 0.24f, 0.09f), false, true);
-            Circle("Vloer_Rand", 1.26f, 1.31f, rimMat, 0.003f);
-            Circle("Vloer_Ring1", 0.84f, 0.86f, faint, 0.002f);
-            Circle("Vloer_Ring2", 0.42f, 0.44f, faint, 0.002f);
+            // Platform onder de speler (beweegt niet mee)
+            var disc = new GameObject("Platform");
+            disc.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Cylinder(1.3f, 1.3f, 0.04f, 48, FaceUV.Tiled(1f), FaceUV.Tiled(1f));
+            disc.AddComponent<MeshRenderer>().sharedMaterial = WorldUI.Unlit(new Color(0.015f, 0.012f, 0.02f), false);
+            disc.transform.position = new Vector3(0f, -0.04f, 0f);
+            var rim = new GameObject("Platform_Rand");
+            rim.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Ring(1.26f, 1.31f, 72);
+            rim.AddComponent<MeshRenderer>().sharedMaterial = WorldUI.Unlit(new Color(0.9f, 0.62f, 0.22f), false);
+            rim.transform.position = new Vector3(0f, 0.003f, 0f);
 
-            // Gouden stof rondom, boven én onder je
-            _dust = Fx.NewSystem("Stof", _world, new Vector3(0f, 1f, 0f));
+            // Gouden stof dat voorbij zweeft (beweegt mee met de tijd → je voelt de snelheid)
+            _dust = Fx.NewSystem("Stof", _world, new Vector3(0f, 3f, 18f));
             var main = _dust.main;
             main.loop = true; main.prewarm = true; main.duration = 10f;
-            main.startLifetime = 18f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.07f);
+            main.startLifetime = 16f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.08f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.04f);
             main.startColor = new Color(1f, 0.75f, 0.35f, 0.55f);
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.maxParticles = 1200;
-            var em = _dust.emission; em.rateOverTime = 65f;
-            var sh = _dust.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(30f, 16f, 30f);
+            main.maxParticles = 900;
+            var em = _dust.emission; em.rateOverTime = 50f;
+            var sh = _dust.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(26f, 9f, 80f);
             _dust.Play();
 
-            // De levensdraad (ring rondom de speler)
+            // De draad
             _thread = new GameObject("Levensdraad").AddComponent<TimelineThread>();
             _thread.transform.SetParent(_world, false);
-            _thread.Init(Path, -1.6f, part == SceneFlow.TimelinePart.Prologue ? -0.01f : T(AgeEnd), ThreadRed);
+            _thread.Init(ThreadRed, part == SceneFlow.TimelinePart.Prologue ? 4.2f : YearZ(AgeEnd));
             _thread.Hand = _hand;
 
-            // "Nu": een lichtparel op de draad
-            _bead = new GameObject("Nu").transform;
-            _bead.SetParent(_world, false);
-            _bead.gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Sphere(0.5f, 10, 14, FaceUV.Tiled(1f));
-            _bead.gameObject.AddComponent<MeshRenderer>().sharedMaterial = HoloMaterial(new Color(1f, 0.9f, 0.7f), 1f);
-            _bead.localScale = Vector3.one * 0.06f;
-
-            // Jaartallen op de ring
+            // Jaartallen
+            var gold = WorldUI.Unlit(new Color(1f, 0.75f, 0.3f), false, true);
             for (int age = Age0; age <= AgeEnd; age++)
             {
-                float t = T(age);
-                Vector3 p = Path(t);
-                Vector3 tan = (Path(t + 0.05f) - Path(t - 0.05f)).normalized;
                 var m = new GameObject("Jaar_" + age).transform;
                 m.SetParent(_world, false);
-                m.localPosition = p;
-                m.localRotation = Quaternion.LookRotation(tan);
+                m.localPosition = _thread.PointAt(YearZ(age));
                 var ring = new GameObject("Ring");
                 ring.transform.SetParent(m, false);
                 ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Ring(0.045f, 0.06f, 32);
-                ring.AddComponent<MeshRenderer>().sharedMaterial = rimMat;
-                var lab = MakeLabel(_world, age.ToString(), p + Vector3.up * 0.24f, 64, 0.0016f);
-                lab.alpha = part == SceneFlow.TimelinePart.Prologue ? 0f : 0.8f;
+                ring.AddComponent<MeshRenderer>().sharedMaterial = gold;
+                bool key = age == 57 || age == 58 || age == 60 || age == 62 || age == 65 || age == 70;
+                var lab = MakeLabel(m, age.ToString(), new Vector3(0f, 0.22f, 0f), key ? 64 : 44, 0.0016f);
+                _yearMarkers.Add(m);
                 _yearLabels.Add(lab);
+                _yearLabelMax.Add(key ? 0.85f : 0.45f);
             }
 
-            // De envelop boven de vork
+            // De envelop boven de knoop
             _envelope = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(_envelope.GetComponent<Collider>());
             _envelope.name = "Envelop";
             _envelope.transform.SetParent(_world, false);
-            _envelope.transform.localPosition = Path(ForkT) + Vector3.up * 0.65f;
+            _envelope.transform.localPosition = _thread.PointAt(ForkZ) + new Vector3(0.3f, 0.7f, 0f);
             _envelope.transform.localScale = new Vector3(0.32f, 0.21f, 0.012f);
             _envelope.GetComponent<Renderer>().sharedMaterial = HoloMaterial(ThreadGold, 0.3f);
 
+            // De knoop (de poliep): een kronkel in de draad zelf
+            _knot = new GameObject("Knoop (poliep)").transform;
+            _knot.SetParent(_world, false);
+            _knot.gameObject.AddComponent<MeshFilter>().sharedMesh = KnotMesh();
+            _knotMat = HoloMaterial(new Color(0.9f, 0.08f, 0.05f), 0.75f);
+            _knot.gameObject.AddComponent<MeshRenderer>().sharedMaterial = _knotMat;
+            _knot.gameObject.SetActive(false);
+
             BuildTableaux(part);
-
-            // De poliep
-            var p0 = new GameObject("Poliep");
-            p0.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Sphere(0.5f, 12, 16, FaceUV.Tiled(1f));
-            p0.AddComponent<MeshRenderer>().sharedMaterial = HoloMaterial(new Color(1f, 0.08f, 0.06f), 0.7f);
-            _polyp = p0.transform;
-            _polyp.SetParent(_world, false);
-            _polyp.localScale = Vector3.one * 0.045f;
-            _polyp.gameObject.SetActive(false);
-
-            SetNow(0f);
+            SetNow(part == SceneFlow.TimelinePart.Finale ? -2.5f : 0f);
         }
 
-        private void Circle(string name, float inner, float outer, Material m, float y)
+        /// <summary>Een klavervormige knoop (trefoil) als buis: de draad legt hier een knoop.</summary>
+        private static Mesh KnotMesh()
         {
-            var go = new GameObject(name);
-            go.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Ring(inner, outer, 72);
-            go.AddComponent<MeshRenderer>().sharedMaterial = m;
-            go.transform.position = new Vector3(0f, y, 0f);
+            var pts = new List<Vector3>();
+            for (int i = 0; i <= 96; i++)
+            {
+                float s = i / 96f * Mathf.PI * 2f;
+                float r = 2f + Mathf.Cos(3f * s);
+                pts.Add(new Vector3(r * Mathf.Cos(2f * s), r * Mathf.Sin(2f * s), Mathf.Sin(3f * s)) * 0.022f);
+            }
+            var m = MeshFactory.Tube(pts, 0.012f, 8, 192);
+            m.name = "Knoop";
+            return m;
         }
 
-        private static Material HoloMaterial(Color c, float fill, bool doubleSided = false)
+        private static Material HoloMaterial(Color c, float fill)
         {
             var m = new Material(Resources.Load<Shader>("IRL/Hologram"));
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Fill", fill);
             m.SetFloat("_Lines", 0f);
             m.SetFloat("_ScanY", -100f);
-            m.SetFloat("_Cull", doubleSided ? 0f : 2f);
             return m;
         }
 
@@ -290,13 +268,13 @@ namespace Oncologie.Timeline
             go.transform.localScale = scale;
             var r = go.GetComponent<Renderer>();
             r.sharedMaterial = HoloMaterial(c, fill);
-            if (t != null) t.props.Add(r);
+            t.props.Add(r);
             return r;
         }
 
         private static Vector3 Dir(float yaw, Vector3 local) => Quaternion.Euler(0f, yaw, 0f) * local;
 
-        /// <summary>Verschuift figuur <paramref name="mover"/> zodat zijn anker precies op <paramref name="target"/> valt (alleen horizontaal).</summary>
+        /// <summary>Verschuift figuur <paramref name="mover"/> zodat zijn anker horizontaal op <paramref name="target"/> valt.</summary>
         private static void Join(GoldFigure mover, GoldFigure.Anchor a, Vector3 target)
         {
             Vector3 d = target - mover.AnchorWorld(a);
@@ -304,34 +282,35 @@ namespace Oncologie.Timeline
             mover.transform.position += d;
         }
 
+        private Vector3 Local(Vector3 world) => _world.InverseTransformPoint(world);
+
         private void BuildTableaux(SceneFlow.TimelinePart part)
         {
-            // 57: verjaardag – Luc met zijn taart (in de proloog is Luc zelf het middelpunt)
+            // 57: Luc met zijn verjaardagstaart (in de proloog staat Luc zelf centraal)
             if (part == SceneFlow.TimelinePart.Finale)
             {
-                var t = new Tableau { age = 57, angle = 0f };
-                float yaw = FaceCenter(t.angle);
-                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, t.Center, yaw);
+                var t = new Tableau { age = 57, z = 1.5f, anchor = new Vector3(2.0f, 1.2f, 1.6f) };
+                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, new Vector3(2.0f, 0f, 1.6f), -120f);
                 Vector3 hands = (luc.AnchorWorld(GoldFigure.Anchor.LeftHand) + luc.AnchorWorld(GoldFigure.Anchor.RightHand)) * 0.5f;
-                Prop(t, PrimitiveType.Cylinder, hands + Vector3.up * 0.05f, new Vector3(0.3f, 0.05f, 0.3f), Quaternion.identity, GoldFigure.Gold, 0.5f);
+                Prop(t, PrimitiveType.Cylinder, Local(hands) + Vector3.up * 0.05f, new Vector3(0.3f, 0.05f, 0.3f), Quaternion.identity, GoldFigure.Gold, 0.5f);
                 _tableaux.Add(t);
             }
 
-            // 58: Luc wordt opa – de baby ligt tussen zijn handen
+            // 58: Luc wordt opa – de baby ligt in zijn handen
             {
-                var t = new Tableau { age = 58, angle = AngleOf(T(58)) + SceneOffset };
-                float yaw = FaceCenter(t.angle);
-                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, t.Center, yaw);
+                float z = YearZ(58) + 0.6f, yaw = -125f;
+                var t = new Tableau { age = 58, z = z, anchor = new Vector3(2.1f, 1.2f, z) };
+                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, new Vector3(2.1f, 0f, z), yaw);
                 Vector3 hands = (luc.AnchorWorld(GoldFigure.Anchor.LeftHand) + luc.AnchorWorld(GoldFigure.Anchor.RightHand)) * 0.5f;
-                Prop(t, PrimitiveType.Capsule, hands + Vector3.up * 0.06f, new Vector3(0.13f, 0.15f, 0.13f), Quaternion.Euler(0f, yaw + 90f, 90f), GoldFigure.Gold, 0.55f);
+                Prop(t, PrimitiveType.Capsule, Local(hands) + Vector3.up * 0.06f, new Vector3(0.13f, 0.15f, 0.13f), Quaternion.Euler(0f, yaw + 90f, 90f), GoldFigure.Gold, 0.55f);
                 _tableaux.Add(t);
             }
 
             // 60: zestig – het gezin juicht
             {
-                var t = new Tableau { age = 60, angle = AngleOf(T(60)) + SceneOffset };
-                float yaw = FaceCenter(t.angle);
-                Vector3 c = t.Center;
+                float z = YearZ(60) + 0.8f, yaw = 120f;
+                var c = new Vector3(-2.6f, 0f, z);
+                var t = new Tableau { age = 60, z = z, anchor = c + Vector3.up * 1.2f };
                 Fig(t, GoldFigure.Pose.Cheer, 1.75f, c, yaw);
                 Fig(t, GoldFigure.Pose.Wave, 1.68f, c + Dir(yaw, new Vector3(0.85f, 0f, -0.3f)), yaw - 15f, waveClip, 1.1f);
                 Fig(t, GoldFigure.Pose.Stand, 1.62f, c + Dir(yaw, new Vector3(-0.85f, 0f, -0.25f)), yaw + 15f);
@@ -340,57 +319,60 @@ namespace Oncologie.Timeline
                 _tableaux.Add(t);
             }
 
-            // 62: hand in hand met het kleinkind – de handen raken elkaar echt
+            // 62: hand in hand met het kleinkind (de handen raken elkaar echt)
             {
-                var t = new Tableau { age = 62, angle = AngleOf(T(62)) + SceneOffset };
-                float yaw = FaceCenter(t.angle);
-                var luc = Fig(t, GoldFigure.Pose.HandDown, 1.75f, t.Center, yaw);
+                float z = YearZ(62) + 0.6f, yaw = -120f;
+                var c = new Vector3(2.3f, 0f, z);
+                var t = new Tableau { age = 62, z = z, anchor = c + Vector3.up * 1.2f };
+                var luc = Fig(t, GoldFigure.Pose.HandDown, 1.75f, c, yaw);
                 Vector3 lucHand = luc.AnchorWorld(GoldFigure.Anchor.LeftHand);
-                // kindhoogte zo kiezen dat zijn opgeheven hand op Luc's handhoogte uitkomt
                 var probe = GoldFigure.Create(figureModel, GoldFigure.Pose.ReachUp, 1f, null, Vector3.zero, 0f, GoldFigure.Gold, 0f);
                 float ratio = Mathf.Max(0.3f, probe.AnchorLocal(GoldFigure.Anchor.RightHand).y);
                 Destroy(probe.gameObject);
-                float h = Mathf.Clamp(lucHand.y / ratio, 0.85f, 1.35f);
-                var kid = Fig(t, GoldFigure.Pose.ReachUp, h, t.Center + Dir(yaw, new Vector3(-0.5f, 0f, 0f)), yaw);
+                float h = Mathf.Clamp((lucHand.y - _world.position.y) / ratio, 0.85f, 1.3f);
+                var kid = Fig(t, GoldFigure.Pose.ReachUp, h, c + Dir(yaw, new Vector3(-0.5f, 0f, 0f)), yaw);
                 Join(kid, GoldFigure.Anchor.RightHand, lucHand);
                 _tableaux.Add(t);
             }
 
             // 65: samen op een bankje
             {
-                var t = new Tableau { age = 65, angle = AngleOf(T(65)) + SceneOffset };
-                float yaw = FaceCenter(t.angle);
-                var luc = Fig(t, GoldFigure.Pose.Sit, 1.75f, t.Center, yaw);
-                Fig(t, GoldFigure.Pose.Sit, 1.68f, t.Center + Dir(yaw, new Vector3(-0.62f, 0f, 0f)), yaw);
+                float z = YearZ(65) + 0.6f, yaw = 120f;
+                var c = new Vector3(-2.4f, 0f, z);
+                var t = new Tableau { age = 65, z = z, anchor = c + Vector3.up * 1f };
+                var luc = Fig(t, GoldFigure.Pose.Sit, 1.75f, c, yaw);
+                Fig(t, GoldFigure.Pose.Sit, 1.68f, c + Dir(yaw, new Vector3(-0.62f, 0f, 0f)), yaw);
                 float seat = Mathf.Max(0.35f, luc.HipHeight - 0.07f);
-                Vector3 hip = luc.AnchorWorld(GoldFigure.Anchor.Hips);
+                Vector3 hip = Local(luc.AnchorWorld(GoldFigure.Anchor.Hips));
                 Prop(t, PrimitiveType.Cube, new Vector3(hip.x, seat - 0.03f, hip.z) + Dir(yaw, new Vector3(-0.31f, 0f, -0.04f)),
                      new Vector3(1.6f, 0.05f, 0.44f), Quaternion.Euler(0f, yaw, 0f), GoldFigure.Gold, 0.25f);
                 _tableaux.Add(t);
             }
 
-            // 70: de taart met de kaars van 70
+            // 70: de kaars aan het einde van de draad, met iedereen eromheen
             {
-                var t = new Tableau { age = 70, angle = AngleOf(T(70)) + SceneOffset };
-                Vector3 c = t.Center;
-                Prop(t, PrimitiveType.Cylinder, c + Vector3.up * 0.5f, new Vector3(0.7f, 0.5f, 0.7f), Quaternion.identity, GoldFigure.Gold, 0.3f);
-                Prop(t, PrimitiveType.Cylinder, c + Vector3.up * 1.25f, new Vector3(0.08f, 0.25f, 0.08f), Quaternion.identity, new Color(1f, 0.95f, 0.85f), 0.6f);
-                _flame = Fx.NewSystem("Vlam_70", _world, c + Vector3.up * 1.55f);
-                ConfigureFlame(_flame, 0.6f);
-                t.label = MakeLabel(_world, "70", c + Vector3.up * 2.2f, 220, 0.003f);
+                var t = new Tableau { age = 70, z = CandleZ, anchor = new Vector3(0f, 1.5f, CandleZ) };
+                Prop(t, PrimitiveType.Cylinder, new Vector3(0f, 1.25f, CandleZ), new Vector3(0.36f, 1.25f, 0.36f), Quaternion.identity, GoldFigure.Gold, 0.3f);
+                _flame = Fx.NewSystem("Vlam", _world, new Vector3(0f, 2.55f, CandleZ));
+                var fm = _flame.main;
+                fm.loop = true; fm.duration = 2f; fm.startLifetime = 0.9f; fm.startSpeed = 0.35f;
+                fm.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f); fm.startColor = new Color(1f, 0.6f, 0.2f, 1f);
+                fm.simulationSpace = ParticleSystemSimulationSpace.World;
+                var fe = _flame.emission; fe.rateOverTime = 45f;
+                var fs = _flame.shape; fs.shapeType = ParticleSystemShapeType.Cone; fs.angle = 6f; fs.radius = 0.03f;
+                var fsz = _flame.sizeOverLifetime; fsz.enabled = true; fsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+                t.label = MakeLabel(_world, "70", new Vector3(0f, 3.2f, CandleZ), 260, 0.0035f);
+                float[] angles = { -55f, -30f, 30f, 55f, -12f };
+                GoldFigure.Pose[] poses = { GoldFigure.Pose.Wave, GoldFigure.Pose.Cheer, GoldFigure.Pose.Wave, GoldFigure.Pose.Stand, GoldFigure.Pose.Wave };
+                float[] heights = { 1.75f, 1.68f, 1.62f, 1.7f, 1.1f };
+                for (int i = 0; i < angles.Length; i++)
+                {
+                    var off = Quaternion.Euler(0f, angles[i], 0f) * new Vector3(0f, 0f, -2.2f);
+                    bool wave = poses[i] == GoldFigure.Pose.Wave;
+                    Fig(t, poses[i], heights[i], new Vector3(off.x, 0f, CandleZ + off.z), 180f + angles[i] * 0.6f, wave ? waveClip : null, 1.1f + i * 0.2f);
+                }
                 _tableaux.Add(t);
             }
-        }
-
-        private static void ConfigureFlame(ParticleSystem ps, float scale)
-        {
-            var fm = ps.main;
-            fm.loop = true; fm.duration = 2f; fm.startLifetime = 0.9f; fm.startSpeed = 0.35f * scale;
-            fm.startSize = new ParticleSystem.MinMaxCurve(0.08f * scale, 0.22f * scale); fm.startColor = new Color(1f, 0.6f, 0.2f, 1f);
-            fm.simulationSpace = ParticleSystemSimulationSpace.World;
-            var fe = ps.emission; fe.rateOverTime = 45f;
-            var fs = ps.shape; fs.shapeType = ParticleSystemShapeType.Cone; fs.angle = 6f; fs.radius = 0.03f * scale;
-            var fsz = ps.sizeOverLifetime; fsz.enabled = true; fsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
         }
 
         private static CanvasGroup MakeLabel(Transform parent, string text, Vector3 localPos, int size, float scale)
@@ -405,39 +387,52 @@ namespace Oncologie.Timeline
         }
 
         // =====================================================================
-        // Tijd, invoer, Update
+        // Tijd & beweging
         // =====================================================================
 
-        private void SetNow(float t)
+        private void SetNow(float z)
         {
-            _now = t;
-            _thread.NowT = t;
-            if (_bead != null) _bead.localPosition = Path(t);
+            _now = z;
+            _world.localPosition = new Vector3(0f, 0f, -z);
+            _thread.NowZ = z;
         }
 
-        /// <summary>"Nu" schuift rond de ring. Jaartallen die je passeert klinken uit hun eigen richting.</summary>
-        private IEnumerator AdvanceTo(float t1, float yearsPerSecond = 0.45f)
+        /// <summary>Schuift de tijd vloeiend naar <paramref name="z"/> (de wereld komt naar je toe, als een trein).</summary>
+        private IEnumerator TravelTo(float z, float metersPerSecond = 0.9f)
         {
-            float from = _now, dur = Mathf.Max(0.8f, Mathf.Abs(t1 - from) / yearsPerSecond * 1.3f), t = 0f;
-            int nextAge = Age0 + Mathf.Max(0, Mathf.CeilToInt(from + 0.01f));
+            float from = _now, dist = Mathf.Abs(z - from);
+            float dur = Mathf.Max(0.8f, dist / metersPerSecond * 1.35f), t = 0f;
+            int nextAge = Age0;
+            while (nextAge <= AgeEnd && YearZ(nextAge) <= from + 0.01f) nextAge++;
             while (t < dur)
             {
                 t += Time.deltaTime;
-                SetNow(Mathf.Lerp(from, t1, Mathf.SmoothStep(0f, 1f, t / dur)));
-                if (nextAge <= AgeEnd && _now >= T(nextAge))
+                SetNow(Mathf.Lerp(from, z, Mathf.SmoothStep(0f, 1f, t / dur)));
+                if (nextAge <= AgeEnd && _now + 0.5f >= YearZ(nextAge))
                 {
-                    sound.PlayAt(Synth.Sound.Bell1 + (nextAge - Age0) % 6, _world.TransformPoint(Path(T(nextAge))), 0.5f);
+                    if (_yearMarkers[nextAge - Age0].gameObject.activeInHierarchy)
+                        sound.PlayAt(Synth.Sound.Bell1 + (nextAge - Age0) % 6, _yearMarkers[nextAge - Age0].position, 0.4f);
                     nextAge++;
                 }
                 yield return null;
             }
-            SetNow(t1);
+            SetNow(z);
         }
+
+        private bool _labelsOn;
 
         private void Update()
         {
-            if (_polyp != null && _polypRides) _polyp.localPosition = Path(_now + 0.25f) * 0.86f + Vector3.up * 0.95f * 0.14f;
+            // Jaartallen: verschijnen als de draad er is, vervagen vlak voor je neus
+            for (int i = 0; i < _yearLabels.Count; i++)
+            {
+                float z = YearZ(Age0 + i);
+                bool exists = _labelsOn && z <= _thread.EndZ + 0.01f && _yearMarkers[i].gameObject.activeSelf;
+                float target = exists ? _yearLabelMax[i] * Mathf.Clamp01((z - _now - 0.6f) / 1.5f) : 0f;
+                _yearLabels[i].alpha = Mathf.MoveTowards(_yearLabels[i].alpha, target, Time.deltaTime * 2f);
+            }
             if (_envelope != null) _envelope.transform.localRotation = Quaternion.Euler(0f, Time.time * 35f, 8f * Mathf.Sin(Time.time));
+            if (_knot != null && _knot.gameObject.activeSelf) _knot.localRotation = Quaternion.Euler(0f, 0f, Time.time * 25f);
 
             if (Input.GetKeyDown(KeyCode.Tab)) _menu = !_menu;
             if (_menu)
@@ -460,15 +455,18 @@ namespace Oncologie.Timeline
                 GUI.Label(new Rect(10, 8, 300, 22), "<color=#ffffffaa>[Tab] testmenu</color>");
                 return;
             }
-            GUILayout.BeginArea(new Rect(10, 10, 340, 150), GUI.skin.box);
-            GUILayout.Label("<b>DE DRAAD – zwarte kamer (360°)</b>");
+            GUILayout.BeginArea(new Rect(10, 10, 360, 150), GUI.skin.box);
+            GUILayout.Label("<b>DE DRAAD – zwarte kamer</b>");
             GUILayout.Label("1 = finale slecht      2 = finale goed");
             GUILayout.Label("3 = proloog (haak)    4 = naar de keuken");
-            GUILayout.Label($"F = 4× sneller ({(_fast ? "aan" : "uit")})  ·  klik/spatie = trekken");
+            GUILayout.Label($"F = 4× sneller ({(_fast ? "aan" : "uit")})  ·  klik/spatie = aan de draad trekken");
             GUILayout.EndArea();
         }
 
-        /// <summary>Trekker of grip op een controller, of klik/spatie op desktop (enkel op het moment van indrukken).</summary>
+        // =====================================================================
+        // Invoer: aan de draad trekken
+        // =====================================================================
+
         private bool PullPressed()
         {
             if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space)) return true;
@@ -492,12 +490,11 @@ namespace Oncologie.Timeline
             foreach (var d in devs) d.SendHapticImpulse(0, amplitude, seconds);
         }
 
-        /// <summary>Wacht tot de speler aan de draad trekt (of na een tijdje vanzelf). De draad wordt even strak getrokken.</summary>
         private IEnumerator WaitForPull(string hintVR, string hintDesktop, float timeout)
         {
             HintDisplay.Show(PlayerRigSelector.IsVR ? hintVR : hintDesktop);
             float t = 0f;
-            _prevXrPress = true; // een al ingedrukte knop telt niet
+            _prevXrPress = true;
             while (t < timeout && !PullPressed()) { t += Time.deltaTime; yield return null; }
             HintDisplay.Hide();
             Haptic(0.6f, 0.15f);
@@ -519,6 +516,7 @@ namespace Oncologie.Timeline
         }
 
         private Tableau Find(int age) => _tableaux.Find(t => t.age == age);
+        private Vector3 TableauWorld(Tableau t) => _world.TransformPoint(t.anchor);
 
         private IEnumerator ShowTableau(Tableau t, float alpha, float duration, bool scanIn)
         {
@@ -527,6 +525,13 @@ namespace Oncologie.Timeline
             foreach (var r in t.props) StartCoroutine(FadeProp(r, alpha, duration));
             if (t.label != null) StartCoroutine(FadeGroup(t.label, alpha, duration));
             yield return new WaitForSeconds(duration);
+        }
+
+        private void SetTableauAlpha(Tableau t, float a)
+        {
+            foreach (var f in t.figures) f.SetAlpha(a);
+            foreach (var r in t.props) r.sharedMaterial.SetFloat("_Alpha", a);
+            if (t.label != null) t.label.alpha = a;
         }
 
         private static IEnumerator FadeProp(Renderer r, float to, float duration)
@@ -544,19 +549,10 @@ namespace Oncologie.Timeline
             g.alpha = to;
         }
 
-        private void SetTableauAlpha(Tableau t, float a)
-        {
-            foreach (var f in t.figures) f.SetAlpha(a);
-            foreach (var r in t.props) r.sharedMaterial.SetFloat("_Alpha", a);
-            if (t.label != null) t.label.alpha = a;
-        }
-
-        private Vector3 TableauWorld(Tableau t) => _world.TransformPoint(t.Center + Vector3.up * 1.2f);
-
-        private IEnumerator CrumbleTableau(Tableau t)
+        private IEnumerator CrumbleTableau(Tableau t, float volume = 0.9f)
         {
             if (t == null) yield break;
-            sound.PlayAt(Synth.Sound.Crumble, TableauWorld(t), 0.9f, 0.9f);
+            sound.PlayAt(Synth.Sound.Crumble, TableauWorld(t), volume, 0.9f);
             foreach (var f in t.figures) StartCoroutine(f.Crumble(2.2f));
             foreach (var r in t.props) StartCoroutine(FadeProp(r, 0f, 1.5f));
             if (t.label != null) StartCoroutine(FadeGroup(t.label, 0f, 1.5f));
@@ -575,10 +571,10 @@ namespace Oncologie.Timeline
         {
             while (_heartInterval > 0f)
             {
-                var src = _heartSource != null && _heartSource.gameObject.activeInHierarchy ? _heartSource : _polyp;
-                Vector3 at = src != null ? src.position : (_cam != null ? _cam.position : Vector3.zero);
+                var src = _heartSource != null && _heartSource.gameObject.activeInHierarchy ? _heartSource : _hand;
+                Vector3 at = src != null ? src.position : Vector3.zero;
                 sound.PlayAt(Synth.Sound.Heartbeat, at, 0.95f, 1f, 1.5f, 40f);
-                if (src != null) StartCoroutine(Pulse(src));
+                if (src == _knot) StartCoroutine(Pulse(_knot));
                 Haptic(0.15f, 0.06f);
                 yield return new WaitForSeconds(_heartInterval);
             }
@@ -592,7 +588,7 @@ namespace Oncologie.Timeline
             while (t < 0.35f && tr != null)
             {
                 t += Time.deltaTime;
-                tr.localScale = s0 * (1f + 0.18f * Mathf.Sin(t / 0.35f * Mathf.PI));
+                tr.localScale = s0 * (1f + 0.22f * Mathf.Sin(t / 0.35f * Mathf.PI));
                 yield return null;
             }
             if (tr != null) tr.localScale = s0;
@@ -605,12 +601,11 @@ namespace Oncologie.Timeline
             tr.localScale = Vector3.one * to;
         }
 
-        private static IEnumerator MoveTo(Transform tr, Vector3 to, float duration)
+        private void ShowKnot(float z, float scale)
         {
-            Vector3 from = tr.localPosition;
-            float t = 0f;
-            while (t < duration) { t += Time.deltaTime; tr.localPosition = Vector3.Lerp(from, to, Mathf.SmoothStep(0, 1, t / duration)); yield return null; }
-            tr.localPosition = to;
+            _knot.localPosition = _thread.PointAt(z);
+            _knot.localScale = Vector3.one * scale;
+            _knot.gameObject.SetActive(true);
         }
 
         private IEnumerator Lightning(Vector3 target)
@@ -621,12 +616,12 @@ namespace Oncologie.Timeline
             lr.widthMultiplier = 0.18f;
             lr.useWorldSpace = true;
             var pts = new List<Vector3>();
-            Vector3 top = target + new Vector3(0.8f, 18f, 0.6f);
-            for (int i = 0; i <= 16; i++)
+            Vector3 top = target + new Vector3(1.8f, 16f, 3f);
+            for (int i = 0; i <= 14; i++)
             {
-                float k = i / 16f;
+                float k = i / 14f;
                 Vector3 p = Vector3.Lerp(top, target, k);
-                if (i > 0 && i < 16) p += new Vector3(Random.Range(-0.7f, 0.7f), 0f, Random.Range(-0.7f, 0.7f)) * (1f - k * 0.5f);
+                if (i > 0 && i < 14) p += new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-0.6f, 0.6f)) * (1f - k * 0.5f);
                 pts.Add(p);
             }
             lr.positionCount = pts.Count;
@@ -643,20 +638,18 @@ namespace Oncologie.Timeline
         {
             while (true)
             {
-                yield return new WaitForSeconds(Random.Range(5f, 9f));
-                sound.PlayAt(Synth.Sound.Thunder, OnCircle(Random.Range(0f, 360f), 25f, Random.Range(6f, 14f)), 0.55f, Random.Range(0.7f, 0.95f), 5f, 80f);
+                yield return new WaitForSeconds(Random.Range(6f, 10f));
+                var dir = Quaternion.Euler(0f, Random.Range(-70f, 70f), 0f) * Vector3.forward * 25f;
+                sound.PlayAt(Synth.Sound.Thunder, dir + Vector3.up * 10f, 0.5f, Random.Range(0.7f, 0.95f), 5f, 80f);
             }
         }
 
-        /// <summary>Vuurwerk rondom en boven je (360°).</summary>
-        private IEnumerator Fireworks(int count, bool overhead = false)
+        private IEnumerator Fireworks(int count)
         {
             Color[] cols = { new Color(1f, 0.8f, 0.35f), new Color(1f, 0.95f, 0.8f), new Color(1f, 0.55f, 0.25f) };
             for (int i = 0; i < count; i++)
             {
-                Vector3 at = overhead
-                    ? OnCircle(Random.Range(0f, 360f), Random.Range(0f, 4f), Random.Range(7f, 11f))
-                    : OnCircle(Random.Range(0f, 360f), Random.Range(7f, 14f), Random.Range(4f, 9f));
+                Vector3 at = (_cam != null ? _cam.position : Vector3.zero) + new Vector3(Random.Range(-7f, 7f), Random.Range(5f, 9f), Random.Range(5f, 16f));
                 Fx.Burst(at, 220, cols[i % cols.Length], 3.2f, 0.07f, 0.25f, 0.1f, 2.6f);
                 sound.PlayAt(Synth.Sound.Pop, at, 0.8f, Random.Range(0.5f, 0.8f), 4f, 60f);
                 sound.PlayAt(Synth.Sound.Bell1 + i % 6, at, 0.35f, 1f, 4f, 60f);
@@ -665,115 +658,60 @@ namespace Oncologie.Timeline
         }
 
         // =====================================================================
-        // PROLOOG – de haak: in Luc
+        // PROLOOG – de haak
         // =====================================================================
 
         private IEnumerator Prologue()
         {
-            const float giantScale = 12f;
             foreach (var tab in _tableaux) SetTableauAlpha(tab, 0f);
             _envelope.SetActive(false);
-            _bead.gameObject.SetActive(false);
             _thread.SetAlpha(0f);
-
-            // De reus: Luc, 21 m groot, met de speler ter hoogte van zijn buik
-            var giantRoot = new GameObject("Luc_Reus").transform;
-            giantRoot.SetParent(_world, false);
-            Vector3 polypLocal = AnatomyHologram.AimLocal + new Vector3(0f, 0.02f, 0.01f);
-            float feetY = 0.75f - polypLocal.y * giantScale;
-            giantRoot.localPosition = new Vector3(0f, feetY, 0f);
-            var luc = GoldFigure.Create(figureModel, GoldFigure.Pose.Stand, 1.75f * giantScale, giantRoot, Vector3.zero, 0f, GoldFigure.Gold, 0f, null, 1f, true);
-
-            // Zijn dikke darm rondom de speler
-            var colon = new GameObject("Darm").transform;
-            colon.SetParent(giantRoot, false);
-            var colonPts = new List<Vector3>();
-            foreach (var p in AnatomyHologram.ColonPath) colonPts.Add(p * giantScale);
-            var colonMesh = new Mesh { name = "Darm_Reus" };
-            colon.gameObject.AddComponent<MeshFilter>().sharedMesh = colonMesh;
-            var colonMat = HoloMaterial(new Color(1f, 0.42f, 0.3f), 0.35f, true);
-            colon.gameObject.AddComponent<MeshRenderer>().sharedMaterial = colonMat;
-
-            // Zijn hart, hoog boven je
-            var heart = new GameObject("Hart").transform;
-            heart.SetParent(giantRoot, false);
-            heart.localPosition = new Vector3(0.04f, 1.43f, 0.06f) * giantScale;
-            heart.gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Sphere(0.5f, 14, 18, FaceUV.Tiled(1f));
-            var heartMat = HoloMaterial(new Color(1f, 0.15f, 0.12f), 0.5f, true);
-            heart.gameObject.AddComponent<MeshRenderer>().sharedMaterial = heartMat;
-            heart.localScale = Vector3.one * 1.1f;
-
-            // De poliep, vlak bij je voeten (in zijn sigmoïd)
-            _polyp.SetParent(giantRoot, false);
-            _polyp.localPosition = polypLocal * giantScale;
-            _polyp.localScale = Vector3.one * 0.22f;
-            _polyp.gameObject.SetActive(false);
-
             _air = sound.Loop(Synth.Sound.Air, 0.35f, 4f);
-            _pad = sound.Loop(Synth.Sound.Pad, 0.5f, 6f);
-            StartHeart(1.0f, heart);
-            StartCoroutine(luc.Ignite(3f, 0.28f)); // binnenin: doorschijnend, als een röntgenbeeld
+            _pad = sound.Loop(Synth.Sound.Pad, 0.55f, 6f);
             yield return ScreenFader.Instance.Fade(0f, 3f, Color.black);
 
-            yield return Say("Kijk rond. Je staat in het lichaam van Luc.", 4.6f);
-            yield return Say("Boven je klopt zijn hart.", 3.6f);
+            // Luc, met de rug naar je toe
+            var luc = GoldFigure.Create(figureModel, GoldFigure.Pose.Stand, 1.75f, _world, new Vector3(-0.25f, 0f, 4.8f), 0f, GoldFigure.Gold, 0f);
+            sound.PlayAt(Synth.Sound.Whoosh, luc.transform.position + Vector3.up, 0.6f);
+            yield return luc.Ignite(2.5f, 1f);
+            yield return Say("Dit is Luc.", 3f);
 
-            // De darm tekent zich rondom je
-            sound.Play2D(Synth.Sound.Whoosh, 0.5f, 0.8f);
-            Coroutine line = StartCoroutine(Say("Rondom jou kronkelt zijn dikke darm. Anderhalve meter lang.", 5.4f));
             float t = 0f;
-            while (t < 3.5f)
+            while (t < 2.4f)
             {
                 t += Time.deltaTime;
-                MeshFactory.Tube(colonPts, AnatomyHologram.ColonRadius * giantScale, 14, 120, t / 3.5f, colonMesh);
+                luc.transform.localRotation = Quaternion.Euler(0f, Mathf.SmoothStep(0f, 180f, t / 2.4f), 0f);
                 yield return null;
             }
-            yield return line;
+            var ageLabel = MakeLabel(_world, Age0.ToString(), new Vector3(-0.25f, 2.35f, 4.8f), 160, 0.0025f);
+            StartCoroutine(FadeGroup(ageLabel, 1f, 1.5f));
+            sound.PlayAt(Synth.Sound.Bell1, luc.transform.position + Vector3.up * 2f, 0.6f);
+            yield return Say("Vandaag wordt hij zevenenvijftig. Hij voelt zich kerngezond.", 4.8f);
 
-            // De poliep
-            _polyp.gameObject.SetActive(true);
-            StartHeart(0.9f, _polyp);
-            yield return Say("En vlak bij je voeten… groeit iets wat hij niet voelt.", 5.4f);
-            StartHeart(1.0f, heart);
-
-            // Hij krimpt tot een gewone man, voor je
-            sound.Play2D(Synth.Sound.Whoosh, 0.9f, 0.6f);
-            Vector3 fromPos = giantRoot.localPosition, toPos = new Vector3(0f, 0f, 2.9f);
-            t = 0f;
-            while (t < 4.5f)
-            {
-                t += Time.deltaTime;
-                float k = Mathf.SmoothStep(0f, 1f, t / 4.5f);
-                float s = Mathf.Lerp(1f, 1f / giantScale, 1f - Mathf.Pow(1f - k, 3f));
-                giantRoot.localScale = Vector3.one * s;
-                giantRoot.localPosition = Vector3.Lerp(fromPos, toPos, k);
-                giantRoot.localRotation = Quaternion.Euler(0f, Mathf.Lerp(0f, 180f, k), 0f);
-                yield return null;
-            }
-            StartCoroutine(luc.FadeTo(1f, 1f));
-            StartCoroutine(FadeMat(colonMat, 0f, 2f));
-            StartCoroutine(FadeMat(heartMat, 0f, 2f));
-            _heartInterval = 0f;
-            var label = MakeLabel(_world, Age0.ToString(), new Vector3(0f, 2.3f, 2.9f), 160, 0.0025f);
-            StartCoroutine(FadeGroup(label, 1f, 1.5f));
-            sound.PlayAt(Synth.Sound.Bell1, giantRoot.position + Vector3.up * 2f, 0.6f);
-            yield return Say("Dit is Luc. Vandaag wordt hij zevenenvijftig. Hij voelt zich kerngezond.", 5.6f);
-
-            // De draad verschijnt RONDOM je, zijn toekomst licht op in een kring
-            StartCoroutine(FadeGroup(label, 0f, 1f));
-            _thread.SetAlpha(1f);
+            // De draad: van jouw hand naar hem
+            StartCoroutine(FadeThread(1f, 1.5f));
             sound.Play2D(Synth.Sound.Chime, 0.5f);
-            StartCoroutine(_thread.GrowTo(T(AgeEnd), 7f));
-            line = StartCoroutine(Say("Rondom jou: zijn toekomst. Kijk maar. Alles hangt aan één draad.", 7.5f));
+            yield return Say("Dit is zijn levensdraad. Jij houdt het begin vast.", 4.4f);
+
+            // De knoop
+            ShowKnot(3.4f, 1f);
+            StartCoroutine(ScaleFrom0(_knot, 1.4f, 1.2f));
+            StartHeart(1.0f, _knot);
+            yield return Say("Maar er zit een knoop in. Een poliep. Luc voelt er niets van.", 5.4f);
+
+            // Zijn toekomst licht op, verderop langs de draad
+            _labelsOn = true;
+            StartCoroutine(FadeGroup(ageLabel, 0f, 1f));
+            StartCoroutine(_thread.GrowTo(YearZ(AgeEnd), 6f));
+            Coroutine line = StartCoroutine(Say("Verderop: zijn toekomst. Alles hangt aan deze ene draad.", 6.5f));
             int[] ages = { 58, 60, 62, 65, 70 };
             for (int i = 0; i < ages.Length; i++)
             {
-                yield return new WaitForSeconds(1.2f);
+                yield return new WaitForSeconds(1.15f);
                 var tab = Find(ages[i]);
                 if (tab == null) continue;
-                StartCoroutine(ShowTableau(tab, 0.6f, 1.6f, true));
-                StartCoroutine(FadeGroup(_yearLabels[ages[i] - Age0], 0.8f, 1f));
-                sound.PlayAt(Synth.Sound.Bell2 + i, TableauWorld(tab), 0.7f);
+                StartCoroutine(ShowTableau(tab, 0.55f, 1.6f, true));
+                sound.PlayAt(Synth.Sound.Bell2 + i, TableauWorld(tab), 0.6f);
                 if (ages[i] == 70 && _flame != null) _flame.Play();
             }
             yield return line;
@@ -781,18 +719,18 @@ namespace Oncologie.Timeline
             // De draad begint te trillen
             sound.Play2D(Synth.Sound.Riser, 0.7f);
             _thread.SetTremble(0.02f);
-            StartHeart(0.6f, _polyp);
+            StartHeart(0.6f, _knot);
             yield return Say("Vandaag beslist iemand hoe lang die draad nog is.", 4.6f);
             _thread.SetTremble(0.045f);
 
-            // Alles dooft, behalve de draad
+            // Alles dooft, behalve de draad. Stilte.
             sound.FadeOut(_pad, 1.2f);
             _heartInterval = 0f;
             foreach (var tab in _tableaux) StartCoroutine(ShowTableau(tab, 0f, 1.2f, false));
-            foreach (var l in _yearLabels) StartCoroutine(FadeGroup(l, 0f, 1.2f));
             if (_flame != null) _flame.Stop();
+            _labelsOn = false;
             StartCoroutine(luc.FadeTo(0f, 1.2f));
-            _polyp.gameObject.SetActive(false);
+            StartCoroutine(ScaleTo(_knot, 0f, 1.2f));
             _thread.SetTremble(0f);
             yield return new WaitForSeconds(1.4f);
             yield return Say("Die iemand… ben jij.", 3.6f);
@@ -800,7 +738,7 @@ namespace Oncologie.Timeline
             yield return WaitForPull("Trek aan de draad (trekker).", "Klik om aan de draad te trekken.", 8f);
             sound.Play2D(Synth.Sound.Whoosh, 1f, 0.8f);
             StartCoroutine(ScreenFader.Instance.Fade(1f, 1.3f, Color.black));
-            yield return AdvanceTo(T(AgeEnd), 6f);
+            yield return TravelTo(_now + 9f, 7f);
             sound.FadeOut(_air, 1f);
             yield return ScreenFader.Instance.ShowTitle("De Draad", "Een verhaal over vijf minuten.", 2.8f);
             yield return new WaitForSeconds(0.4f);
@@ -808,15 +746,23 @@ namespace Oncologie.Timeline
             SceneFlow.ReloadIrl();
         }
 
-        private static IEnumerator FadeMat(Material m, float to, float duration)
+        private static IEnumerator ScaleFrom0(Transform tr, float to, float duration)
         {
-            float from = m.GetFloat("_Alpha"), t = 0f;
-            while (t < duration) { t += Time.deltaTime; m.SetFloat("_Alpha", Mathf.Lerp(from, to, t / duration)); yield return null; }
-            m.SetFloat("_Alpha", to);
+            tr.localScale = Vector3.zero;
+            float t = 0f;
+            while (t < duration) { t += Time.deltaTime; tr.localScale = Vector3.one * to * Mathf.SmoothStep(0f, 1f, t / duration); yield return null; }
+            tr.localScale = Vector3.one * to;
+        }
+
+        private IEnumerator FadeThread(float to, float duration)
+        {
+            float t = 0f;
+            while (t < duration) { t += Time.deltaTime; _thread.SetAlpha(Mathf.Lerp(1f - to, to, t / duration)); yield return null; }
+            _thread.SetAlpha(to);
         }
 
         // =====================================================================
-        // FINALE – de breuk
+        // FINALE
         // =====================================================================
 
         private IEnumerator Finale(bool good)
@@ -824,33 +770,36 @@ namespace Oncologie.Timeline
             _air = sound.Loop(Synth.Sound.Air, 0.35f, 3f);
             _pad = sound.Loop(Synth.Sound.Pad, 0.55f, 5f);
             foreach (var tab in _tableaux) SetTableauAlpha(tab, 0f);
+            ShowKnot(ForkZ, 1.2f);
             yield return ScreenFader.Instance.Fade(0f, 3f, Color.black);
 
             yield return Say("Terug uit de darm. Nu kijken we vooruit.", 4f);
-            foreach (var tab in _tableaux) StartCoroutine(ShowTableau(tab, tab.age == Age0 ? 1f : 0.2f, 2f, true));
+            _labelsOn = true;
+            foreach (var tab in _tableaux) StartCoroutine(ShowTableau(tab, tab.age == Age0 ? 1f : 0.22f, 2f, true));
             if (_flame != null) _flame.Play();
             sound.Play2D(Synth.Sound.Whoosh, 0.5f);
-            yield return Say("Rondom jou loopt de levensdraad van Luc. Elke stap is een jaar. Draai mee.", 5.6f);
+            yield return Say("Dit is de levensdraad van Luc. Elke stap vooruit is een jaar.", 5f);
 
-            _polyp.gameObject.SetActive(true);
-            _polypRides = true;
-            StartHeart(1.0f, _polyp);
-            yield return Say("Luc is zevenenvijftig. En in zijn darm groeit, onopgemerkt, een poliep.", 5.6f);
+            StartHeart(1.0f, _knot);
+            yield return TravelTo(-0.9f);
+            yield return Say("Daar, op de draad: de knoop. De poliep. Hij groeit, maar Luc voelt niets.", 5.6f);
 
-            // Naar de vork – het moment van de envelop
-            yield return AdvanceTo(ForkT, 0.3f);
+            // Tot vlak voor de knoop – het moment van de envelop. Niet te dichtbij: het stuk draad tussen jou en de
+            // knoop moet goed zichtbaar blijven (daarover brandt in het slechte einde het lontje naar je toe).
+            StartCoroutine(ScaleTo(_knot, 2.2f, 3f));
+            yield return TravelTo(ForkZ - 4.3f, 0.6f);
             sound.PlayAt(Synth.Sound.Chime, _envelope.transform.position, 0.6f);
-            yield return Say("En dan… de envelop.", 3f);
+            yield return Say("En hier ligt de envelop.", 3f);
             yield return Say(good
-                ? "Jij gaf de envelop aan Luc. Vijf minuten, een staafje, de brievenbus."
-                : "De envelop belandde in de vuilbak. Niemand die het merkte.", 5.5f);
+                ? "Jij gaf hem aan Luc. Vijf minuten, een staafje, de brievenbus."
+                : "Hij belandde in de vuilbak. Niemand die het merkte.", 5f);
 
-            yield return WaitForPull("Trek aan de draad om te zien wat er gebeurt (trekker).", "Klik om aan de draad te trekken.", 8f);
+            yield return WaitForPull("Trek aan de draad (trekker).", "Klik om aan de draad te trekken.", 8f);
 
             // Spanning, dan stilte
             sound.Play2D(Synth.Sound.Riser, 0.85f);
             _thread.SetTremble(0.03f);
-            StartHeart(0.55f, _polyp);
+            StartHeart(0.5f, _knot);
             yield return new WaitForSeconds(2.8f);
             _thread.SetTremble(0f);
             _heartInterval = 0f;
@@ -858,153 +807,163 @@ namespace Oncologie.Timeline
             sound.FadeOut(_air, 0.3f);
             yield return new WaitForSeconds(0.9f);
 
-            if (good) yield return GoodBreak(); else yield return BadBreak();
+            if (good) yield return GoodEnding(); else yield return BadEnding();
         }
 
-        private IEnumerator BadBreak()
-        {
-            Vector3 forkWorld = _thread.WorldAt(ForkT);
+        // ---------------------------------------------------------------- slecht
 
-            // DONDER van boven, bliksem, flits, de draad knapt en glipt uit je hand
-            sound.Play2D(Synth.Sound.Thunder, 0.8f);
-            sound.PlayAt(Synth.Sound.Thunder, new Vector3(0f, 14f, 0f), 0.7f, 0.9f, 3f, 60f);
-            sound.PlayAt(Synth.Sound.Snap, forkWorld, 1f, 1f, 1f, 40f);
+        private IEnumerator BadEnding()
+        {
+            Vector3 knotWorld = _knot.position;
+
+            // De knoop zwelt op en wordt donker…
+            float t = 0f;
+            while (t < 0.5f)
+            {
+                t += Time.deltaTime;
+                _knot.localScale = Vector3.one * Mathf.Lerp(2.2f, 3.6f, t / 0.5f);
+                _knotMat.SetColor("_BaseColor", Color.Lerp(new Color(0.9f, 0.08f, 0.05f), new Color(0.35f, 0.02f, 0.02f), t / 0.5f));
+                yield return null;
+            }
+
+            // …DONDER, bliksem slaat in, de draad knapt
+            sound.Play2D(Synth.Sound.Thunder, 1f);
+            sound.PlayAt(Synth.Sound.Snap, knotWorld, 1f, 1f, 1f, 40f);
             Haptic(1f, 0.5f);
-            StartCoroutine(Lightning(forkWorld));
+            StartCoroutine(Lightning(knotWorld));
             ScreenFader.Instance.SetImmediate(0.85f, Color.white);
             StartCoroutine(ScreenFader.Instance.Fade(0f, 0.7f, Color.white));
-            Fx.Burst(forkWorld, 140, new Color(1f, 0.45f, 0.15f), 2.2f, 0.035f, 0.6f, 0.05f, 1.6f);
-            _thread.SetEnd(DeathT);
-            _thread.HideTether();
-            StartCoroutine(_thread.Snap(ForkT, ThreadDead));
-            StartCoroutine(FadeProp(_envelope.GetComponent<Renderer>(), 0f, 0.8f));
-            _bead.gameObject.SetActive(false);
+            Fx.Burst(knotWorld, 160, new Color(1f, 0.45f, 0.15f), 2.2f, 0.035f, 0.6f, 0.05f, 1.6f);
+            _knot.gameObject.SetActive(false);
+            StartCoroutine(_thread.Snap(ForkZ));
+            StartCoroutine(FallAway(_envelope.transform, 2.5f));
 
-            // Wat had kunnen zijn: een flauwe grijze schim van de rest van de draad
-            _ghost = new GameObject("Wat had kunnen zijn").AddComponent<TimelineThread>();
-            _ghost.transform.SetParent(_world, false);
-            _ghost.radius = 0.006f;
-            _ghost.Init(Path, DeathT + 0.15f, T(AgeEnd), new Color(0.35f, 0.33f, 0.32f), 0.5f);
-            _ghost.SetAlpha(0.35f);
-
-            // De sfeer kantelt: as rondom, donder in de verte, een dreun
-            var dm = _dust.main; dm.startColor = new Color(0.55f, 0.2f, 0.15f, 0.5f);
-            _drone = sound.Loop(Synth.Sound.Drone, 0.7f, 3f);
+            // Er ís geen toekomst meer: alles verderop dooft uit, van dichtbij naar ver
+            var dm = _dust.main; dm.startColor = new Color(0.45f, 0.4f, 0.38f, 0.35f);
+            _drone = sound.Loop(Synth.Sound.Drone, 0.65f, 3f);
             StartCoroutine(DistantThunder());
-            var ash = Fx.NewSystem("As", null, new Vector3(0f, 9f, 0f));
-            var am = ash.main; am.loop = true; am.duration = 5f; am.startLifetime = 16f; am.startSpeed = 0.15f;
-            am.startSize = new ParticleSystem.MinMaxCurve(0.01f, 0.03f); am.startColor = new Color(0.5f, 0.35f, 0.3f, 0.6f);
-            am.gravityModifier = 0.015f; am.simulationSpace = ParticleSystemSimulationSpace.World;
-            var ae = ash.emission; ae.rateOverTime = 90f;
-            var ashape = ash.shape; ashape.shapeType = ParticleSystemShapeType.Box; ashape.scale = new Vector3(22f, 1f, 22f);
-            ash.Play();
-            foreach (var tab in _tableaux) foreach (var f in tab.figures) f.SetColor(Color.Lerp(GoldFigure.Gold, GoldFigure.Ash, 0.5f));
+            StartAsh();
+            yield return new WaitForSeconds(0.9f);
+            foreach (var tab in _tableaux)
+            {
+                if (tab.z <= ForkZ) continue;
+                StartCoroutine(CrumbleTableau(tab, 0.6f));
+                yield return new WaitForSeconds(0.35f);
+            }
+            for (int age = Age0; age <= AgeEnd; age++)
+                if (YearZ(age) > ForkZ) _yearMarkers[age - Age0].gameObject.SetActive(false);
+            yield return new WaitForSeconds(2.4f);
 
-            // De poliep zakt door de vloer en groeit onder je voeten
-            _polypRides = false;
-            StartCoroutine(MoveTo(_polyp, new Vector3(0f, -2.4f, 0f), 3f));
-            StartCoroutine(ScaleTo(_polyp, 0.4f, 3f));
-            yield return new WaitForSeconds(2.8f);
+            // Het losse eind aan jouw kant begint te smeulen en brandt terug naar je hand
+            StartHeart(1.0f, _hand);
+            yield return Say("Luc voelt niets. Maar zijn tijd brandt stilletjes op.", 5f);
+            yield return Burn(ForkZ, _now + 0.9f, 9f);
 
-            StartHeart(1.0f, _polyp);
-            yield return Say("Luc voelt niets. Onder hem groeit de poliep, jaar na jaar.", 5f);
-
-            // De tijd loopt verder over de dode draad; de toekomst valt tot stof
-            var ember = _bead;
-            ember.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", new Color(0.6f, 0.15f, 0.08f));
-            ember.gameObject.SetActive(true);
-            yield return AdvanceTo(T(58), 0.3f);
-            StartCoroutine(ScaleTo(_polyp, 0.9f, 2f));
-            yield return CrumbleTableau(Find(58));
-            yield return Say("Een toekomst die stilletjes verdwijnt.", 3.6f);
-
-            yield return AdvanceTo(T(60) - 0.1f, 0.3f);
-            StartCoroutine(ScaleTo(_polyp, 1.6f, 2f));
-            StartHeart(1.4f, _polyp);
-            yield return CrumbleTableau(Find(60));
-            yield return Say("Darmkanker doet lang geen pijn.", 3.6f);
-
-            // Het gerafelde einde; achter je valt de rest uiteen
-            yield return AdvanceTo(DeathT, 0.25f);
-            ember.gameObject.SetActive(false);
-            StartCoroutine(ScaleTo(_polyp, 2.4f, 3f));
-            StartHeart(1.9f, _polyp);
-            foreach (int a in new[] { 62, 65, 70 }) { StartCoroutine(CrumbleTableau(Find(a))); yield return new WaitForSeconds(0.8f); }
-            for (int a = 61; a <= AgeEnd; a++) StartCoroutine(FadeGroup(_yearLabels[a - Age0], 0.12f, 2f));
-            yield return new WaitForSeconds(2f);
-
-            // Het hart onder je stopt
+            // Het lontje bereikt je hand: laatste hartslag, stilte
+            yield return new WaitForSeconds(0.4f);
             _heartInterval = 0f;
             sound.FadeOut(_drone, 2.5f);
-            yield return new WaitForSeconds(2.6f);
-            StartCoroutine(ScaleTo(_polyp, 0f, 2f));
+            Haptic(0.4f, 0.3f);
+            yield return new WaitForSeconds(3f);
 
-            // Rouwkaart aan het einde van de draad
-            var card = WorldUI.CreateCanvas("Rouwkaart", _world, new Vector2(700, 460), 0.0016f);
-            card.transform.localPosition = Path(DeathT) * 1.15f + Vector3.up * 0.55f;
-            card.gameObject.AddComponent<Billboard>();
-            WorldUI.AddPanel(card.transform, new Color(0.02f, 0.02f, 0.02f, 0.95f), Vector2.zero, Vector2.one);
-            WorldUI.AddPanel(card.transform, new Color(0.85f, 0.62f, 0.25f, 1f), new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.06f));
-            WorldUI.AddText(card.transform, "In liefdevolle herinnering", 40, new Color(0.9f, 0.8f, 0.6f), TextAnchor.MiddleCenter, new Vector2(0, 0.62f), new Vector2(1, 0.9f));
-            WorldUI.AddText(card.transform, "Luc", 96, new Color(1f, 0.85f, 0.55f), TextAnchor.MiddleCenter, new Vector2(0, 0.22f), new Vector2(1, 0.65f), default, default, FontStyle.Bold);
-            var cg = card.GetComponent<CanvasGroup>(); cg.alpha = 0f;
-            sound.PlayAt(Synth.Sound.Chime, card.transform.position, 0.3f, 0.5f);
-            yield return FadeGroup(cg, 1f, 2.5f);
-            yield return new WaitForSeconds(1.5f);
             yield return Say("Tegen dat Luc iets voelde, was het te laat.", 4.6f);
             yield return Say("Vanaf vijftig krijg je elke twee jaar zo'n envelop. Gratis.", 5f);
             yield return Say("Maar dit verhaal is nog niet af.", 3.6f);
-
-            sound.PlayAt(Synth.Sound.Thunder, OnCircle(180f, 20f, 10f), 0.5f, 0.7f, 5f, 80f);
             yield return ScreenFader.Instance.Fade(1f, 2.5f, Color.black);
             sound.FadeOut(_air, 1f);
             SceneFlow.ReturnToIrl();
         }
 
-        private IEnumerator GoodBreak()
+        /// <summary>Een gloeiend lontje dat van <paramref name="fromZ"/> terug naar <paramref name="toZ"/> brandt en as achterlaat.</summary>
+        private IEnumerator Burn(float fromZ, float toZ, float duration)
         {
-            Vector3 polypWorld = _polyp.position;
+            float originUv = _thread.UvAt(fromZ);
+            float targetUv = _thread.UvAt(toZ);
+            float reachMax = Mathf.Max(0.001f, originUv - targetUv);
+            float t = 0f, nextSpark = 0f, nextCrackle = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / duration);
+                _thread.SetWave(AshColor, Ember, originUv, Mathf.Max(0.0001f, reachMax * k));
+                float z = Mathf.Lerp(fromZ, toZ, k);
+                Vector3 at = _thread.WorldAt(z);
+                if (t >= nextSpark) { Fx.Burst(at, 12, Ember, 0.4f, 0.02f, 0.4f, 0.01f, 0.9f); nextSpark = t + 0.12f; }
+                if (t >= nextCrackle) { sound.PlayAt(Synth.Sound.Crumble, at, 0.35f, 0.55f, 1f, 15f); nextCrackle = t + 1.1f; }
+                _heartInterval = Mathf.Lerp(1.0f, 2.0f, k);
+                yield return null;
+            }
+            // Ook het lijntje naar je pols verbrandt
+            Vector3 hand = _hand != null ? _hand.position : Vector3.zero;
+            Fx.Burst(hand, 30, Ember, 0.6f, 0.025f, 0.3f, 0.02f, 1.2f);
+            _thread.Settle(AshColor);
+            yield return _thread.FadeTether(0.8f);
+        }
 
-            // Een gouden arts verschijnt naast de poliep en haalt hem weg
-            Vector3 polypLocal = _polyp.localPosition;
-            // Buiten de ring, met zijn rechterarm (lokaal +X) naar binnen, naar de poliep
-            float docAngle = Mathf.Atan2(polypLocal.x, polypLocal.z) * Mathf.Rad2Deg;
-            var docT = new Tableau { age = 0 };
-            var doc = GoldFigure.Create(figureModel, GoldFigure.Pose.Reach, 1.75f, _world, OnCircle(docAngle, 2.3f), docAngle + 90f,
+        private void StartAsh()
+        {
+            var ash = Fx.NewSystem("As", null, new Vector3(0f, 7f, 4f));
+            var am = ash.main; am.loop = true; am.duration = 5f; am.startLifetime = 14f; am.startSpeed = 0.15f;
+            am.startSize = new ParticleSystem.MinMaxCurve(0.01f, 0.03f); am.startColor = new Color(0.5f, 0.42f, 0.4f, 0.5f);
+            am.gravityModifier = 0.015f; am.simulationSpace = ParticleSystemSimulationSpace.World;
+            var ae = ash.emission; ae.rateOverTime = 60f;
+            var ashape = ash.shape; ashape.shapeType = ParticleSystemShapeType.Box; ashape.scale = new Vector3(18f, 1f, 18f);
+            ash.Play();
+        }
+
+        private static IEnumerator FallAway(Transform tr, float duration)
+        {
+            if (tr == null) yield break;
+            var r = tr.GetComponent<Renderer>();
+            Vector3 p0 = tr.localPosition;
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                tr.localPosition = p0 + Vector3.down * (1.2f * t * t);
+                if (r != null) r.sharedMaterial.SetFloat("_Alpha", 1f - t / duration);
+                yield return null;
+            }
+            tr.gameObject.SetActive(false);
+        }
+
+        // ---------------------------------------------------------------- goed
+
+        private IEnumerator GoodEnding()
+        {
+            Vector3 knotWorld = _knot.position;
+
+            // Een gouden arts komt naast de draad staan en reikt naar de knoop
+            var doc = GoldFigure.Create(figureModel, GoldFigure.Pose.Reach, 1.75f, _world, _knot.localPosition + new Vector3(0.9f, -_knot.localPosition.y, 0.5f), 180f,
                                         new Color(0.85f, 0.95f, 1f), 0f);
-            Join(doc, GoldFigure.Anchor.RightHand, polypWorld);
-            docT.figures.Add(doc);
+            Join(doc, GoldFigure.Anchor.RightHand, knotWorld + Vector3.right * 0.05f);
             sound.PlayAt(Synth.Sound.Whoosh, doc.transform.position + Vector3.up, 0.7f, 1.2f);
             yield return doc.Ignite(1.3f, 1f);
 
-            var loop = new GameObject("Lus");
-            loop.transform.SetParent(_world, false);
-            loop.transform.localPosition = polypLocal;
-            loop.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Ring(0.85f, 1f, 40);
-            loop.AddComponent<MeshRenderer>().sharedMaterial = WorldUI.Unlit(new Color(0.85f, 0.95f, 1f), false, true);
+            // De knoop ontwart: hij draait steeds sneller en verdwijnt
             float t = 0f;
-            while (t < 1.1f)
+            Color c0 = _knotMat.GetColor("_BaseColor");
+            while (t < 1.4f)
             {
                 t += Time.deltaTime;
-                loop.transform.localScale = Vector3.one * Mathf.Lerp(0.16f, 0.03f, Mathf.SmoothStep(0, 1, t / 1.1f));
-                loop.transform.rotation = Quaternion.LookRotation(_cam.position - loop.transform.position) * Quaternion.Euler(90f, t * 200f, 0f);
+                float k = t / 1.4f;
+                _knot.localRotation = Quaternion.Euler(k * 200f, 0f, Time.time * 25f + k * k * 1440f);
+                _knot.localScale = Vector3.one * Mathf.Lerp(2.2f, 0f, k * k);
+                _knotMat.SetColor("_BaseColor", Color.Lerp(c0, ThreadGold, k));
                 yield return null;
             }
+            _knot.gameObject.SetActive(false);
 
-            // POP → glinsters, de draad wordt goud, FANFARE, vuurwerk rondom
-            sound.PlayAt(Synth.Sound.Pop, polypWorld, 1f);
+            // POP → goud loopt over de draad, FANFARE, vuurwerk
+            sound.PlayAt(Synth.Sound.Pop, knotWorld, 1f);
             sound.Play2D(Synth.Sound.Chime, 0.8f);
             Haptic(0.5f, 0.2f);
-            Fx.Burst(polypWorld, 200, new Color(1f, 0.85f, 0.4f), 1.6f, 0.04f, -0.05f, 0.05f, 2.2f);
-            Destroy(loop);
-            _polyp.gameObject.SetActive(false);
-            _polypRides = false;
-            ScreenFader.Instance.SetImmediate(0.45f, new Color(1f, 0.85f, 0.5f));
+            Fx.Burst(knotWorld, 220, new Color(1f, 0.85f, 0.4f), 1.6f, 0.04f, -0.05f, 0.05f, 2.2f);
+            ScreenFader.Instance.SetImmediate(0.4f, new Color(1f, 0.85f, 0.5f));
             StartCoroutine(ScreenFader.Instance.Fade(0f, 1.2f, new Color(1f, 0.85f, 0.5f)));
             sound.Play2D(Synth.Sound.Fanfare, 0.95f);
-            StartCoroutine(_thread.ColorTo(ThreadGold, 2.5f));
-            StartCoroutine(GoldWave());
-            StartCoroutine(Fireworks(10));
+            StartCoroutine(GoldSpread());
+            StartCoroutine(Fireworks(9));
             var dm = _dust.main; dm.startColor = new Color(1f, 0.85f, 0.45f, 0.75f);
             yield return new WaitForSeconds(2.2f);
             _pad = sound.Loop(Synth.Sound.PadBright, 0.5f, 6f);
@@ -1012,51 +971,48 @@ namespace Oncologie.Timeline
             yield return Say("Er zat bloed in de staal dat niemand kon zien. Bij de coloscopie werd de poliep weggenomen, nog vóór het kanker werd.", 7.5f);
             StartCoroutine(doc.FadeTo(0f, 2f));
 
-            // De toekomst licht op, rondom je
+            // De toekomst licht op terwijl je erlangs reist
             yield return LightStop(58, "Een jaar later wordt Luc opa.");
             yield return LightStop(60, "Zestig. Het hele gezin is er.");
             StartCoroutine(Fireworks(4));
             yield return LightStop(62, "Zondagse wandelingen, hand in hand.");
             yield return LightStop(65, "Gewoon… tijd. Samen.");
-            yield return LightStop(70, "Zeventig.");
 
-            // De draad spiraalt omhoog naar een vlam boven je hoofd – kijk omhoog
+            // De kaars: de draad klimt eromheen en ontsteekt de vlam
+            yield return TravelTo(CandleZ - 4.6f, 0.8f);
+            StartCoroutine(ShowTableau(Find(70), 1f, 2f, true));
             var spiral = new List<Vector3>();
-            float a0 = AngleOf(T(AgeEnd));
-            for (int i = 1; i <= 60; i++)
+            Vector3 c = new Vector3(0f, 0f, CandleZ);
+            for (int i = 0; i <= 36; i++)
             {
-                float k = i / 60f;
-                float ang = a0 + k * 720f;
-                spiral.Add(OnCircle(ang, Mathf.Lerp(RingRadius, 0.15f, k * k), Mathf.Lerp(RingHeight, 7f, k)));
+                float k = i / 36f, a = k * Mathf.PI * 2f * 3f + Mathf.PI;
+                spiral.Add(c + new Vector3(Mathf.Cos(a) * 0.32f, 1.0f + k * 1.55f, Mathf.Sin(a) * 0.32f));
             }
-            sound.Play2D(Synth.Sound.Riser, 0.5f);
+            _thread.SetEnd(CandleZ - 1.2f);
             float g = 0f;
-            while (g < 3.5f)
+            while (g < 3f)
             {
                 g += Time.deltaTime;
-                int n = Mathf.Clamp(Mathf.RoundToInt(spiral.Count * g / 3.5f), 1, spiral.Count);
+                int n = Mathf.Clamp(Mathf.RoundToInt(spiral.Count * g / 3f), 1, spiral.Count);
                 _thread.SetExtra(spiral.GetRange(0, n));
                 yield return null;
             }
-            var sky = Fx.NewSystem("Vlam_Boven", _world, new Vector3(0f, 7.1f, 0f));
-            ConfigureFlame(sky, 4f);
-            sky.Play();
-            sound.PlayAt(Synth.Sound.Chime, new Vector3(0f, 7f, 0f), 1f, 0.8f, 3f, 40f);
-            Fx.Burst(new Vector3(0f, 7.2f, 0f), 300, new Color(1f, 0.8f, 0.4f), 3f, 0.06f, 0.15f, 0.2f, 2.6f);
-            StartCoroutine(Fireworks(10, true));
-            yield return Say("Kijk omhoog.", 2.6f);
+            if (_flame != null) _flame.Play();
+            sound.PlayAt(Synth.Sound.Chime, _flame.transform.position, 1f, 0.8f);
+            sound.PlayAt(Synth.Sound.Whoosh, _flame.transform.position, 0.6f, 1.4f);
+            Fx.Burst(_flame.transform.position, 260, new Color(1f, 0.8f, 0.4f), 2.5f, 0.05f, 0.15f, 0.1f, 2.4f);
+            StartCoroutine(Fireworks(6));
 
-            // De familie rondom je zwaait (levend)
-            var live = new List<GoldFigure>();
-            float[] heights = { 1.75f, 1.68f, 1.1f, 1.62f, 1.72f, 1.0f };
-            for (int i = 0; i < 6; i++)
-            {
-                float ang = i * 60f + 30f;
-                var f = GoldFigure.CreateLive(figureModel, waveClip, heights[i], _world, OnCircle(ang, 2.9f), FaceCenter(ang), GoldFigure.Gold, i * 0.45f, 0f);
-                live.Add(f);
-                StartCoroutine(f.Ignite(1.5f, 1f));
-            }
-            yield return Say("Dertien jaar extra, door één test van vijf minuten.", 5f);
+            // De familie rond de kaars zwaait echt naar je
+            var tab70 = Find(70);
+            if (tab70 != null && waveClip != null)
+                foreach (var f in tab70.figures)
+                {
+                    var live = GoldFigure.CreateLive(figureModel, waveClip, f.Height, _world, f.transform.localPosition, f.transform.localEulerAngles.y, GoldFigure.Gold, Random.Range(0f, 2f), 0f);
+                    StartCoroutine(live.FadeTo(1f, 0.8f));
+                    StartCoroutine(f.FadeTo(0f, 0.8f));
+                }
+            yield return Say("Zeventig. Dertien jaar extra, door één test van vijf minuten.", 5.5f);
             yield return Say("Vanaf vijftig krijg je elke twee jaar zo'n envelop. Gratis.", 5f);
             yield return Say("Jij hield de draad vast.", 4f);
 
@@ -1067,35 +1023,22 @@ namespace Oncologie.Timeline
             SceneFlow.ReturnToIrl();
         }
 
-        /// <summary>Een golf van goud die rond de hele ring loopt.</summary>
-        private IEnumerator GoldWave()
+        /// <summary>Goud vertrekt bij de knoop en loopt over de hele draad (naar je hand én naar de toekomst).</summary>
+        private IEnumerator GoldSpread()
         {
-            var bead = new GameObject("Goudgolf").transform;
-            bead.SetParent(_world, false);
-            bead.gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Sphere(0.5f, 10, 14, FaceUV.Tiled(1f));
-            bead.gameObject.AddComponent<MeshRenderer>().sharedMaterial = HoloMaterial(new Color(1f, 0.9f, 0.6f), 1f);
-            bead.localScale = Vector3.one * 0.12f;
-            float t = 0f;
-            while (t < 2.4f)
-            {
-                t += Time.deltaTime;
-                float k = t / 2.4f;
-                bead.localPosition = Path(Mathf.Lerp(ForkT, T(AgeEnd), k));
-                yield return null;
-            }
-            Fx.Burst(bead.position, 120, new Color(1f, 0.85f, 0.45f), 1.2f, 0.04f, 0f, 0.1f, 1.6f);
-            Destroy(bead.gameObject);
+            yield return _thread.Wave(ThreadGold, new Color(1f, 0.95f, 0.75f), ForkZ, 1.05f, 3f);
+            _thread.Settle(ThreadGold);
         }
 
         private IEnumerator LightStop(int age, string text)
         {
-            yield return AdvanceTo(T(age), 0.4f);
             var tab = Find(age);
+            float target = (tab != null ? tab.z : YearZ(age)) - 2.2f;
+            yield return TravelTo(target, 0.9f);
             if (tab != null)
             {
                 sound.PlayAt(Synth.Sound.Chime, TableauWorld(tab) + Vector3.up * 0.3f, 0.8f, 1f + (age - 58) * 0.03f);
                 Fx.Burst(TableauWorld(tab), 90, new Color(1f, 0.85f, 0.45f), 0.8f, 0.03f, -0.03f, 0.5f, 2f);
-                if (age == 70 && _flame != null) _flame.Play();
             }
             StartCoroutine(ShowTableau(tab, 1f, 1.4f, true));
             yield return Say(text, 4f);
