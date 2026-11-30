@@ -60,6 +60,8 @@ namespace Oncologie.IRL
             // 2. Luc wordt een scan
             Transform feet = lucFeet != null ? lucFeet : luc.transform;
             var holo = AnatomyHologram.Create(feet, luc, cam.transform.position);
+            // Ondertitels boven de scan, zodat ze Luc/darm/poliep nooit bedekken.
+            VRSubtitleFollower.SetFocus(holo.transform, 1.8f);
             if (AudioManagerExists()) Oncologie.Core.AudioManager.Instance.StartHeartbeat(false);
             // Een scanlijn schuift van de voeten naar het hoofd; Luc "wordt" de scan.
             float t = 0;
@@ -102,6 +104,7 @@ namespace Oncologie.IRL
             yield return Say(line4, 7f);
 
             // 5. Inzoomen: het hologram groeit rond de speler
+            VRSubtitleFollower.ClearFocus();
             sayRoutine = StartCoroutine(Say(line5, 4f));
             StartCoroutine(Dim(0f, 3f));
             if (AudioManagerExists()) Oncologie.Core.AudioManager.Instance.PlayWhoosh();
@@ -212,6 +215,7 @@ namespace Oncologie.IRL
 
         private void OnDestroy()
         {
+            VRSubtitleFollower.ClearFocus();
             // Skybox-materiaal is een asset: exposure terugzetten zodat het niet in het project blijft hangen.
             if (_sky != null && _skyExposure >= 0) _sky.SetFloat("_Exposure", _skyExposure);
         }
