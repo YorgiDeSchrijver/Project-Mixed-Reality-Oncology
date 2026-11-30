@@ -58,30 +58,40 @@ namespace Oncologie.IRL
             yield return Say(line1, 5f);
 
             // 2. Luc wordt een scan
-            var holo = AnatomyHologram.Create(lucFeet != null ? lucFeet : luc.transform, cam.transform.position);
+            Transform feet = lucFeet != null ? lucFeet : luc.transform;
+            var holo = AnatomyHologram.Create(feet, luc, cam.transform.position);
             if (AudioManagerExists()) Oncologie.Core.AudioManager.Instance.StartHeartbeat(false);
+            // Een scanlijn schuift van de voeten naar het hoofd; Luc "wordt" de scan.
             float t = 0;
+            const float scanTime = 2.6f;
             Coroutine sayRoutine = StartCoroutine(Say(line2, 4.5f));
-            while (t < 2.2f)
+            while (t < scanTime)
             {
                 t += Time.deltaTime;
-                float k = t / 2.2f;
-                holo.SetBodyAlpha(k);
-                if (k > 0.5f && luc != null) luc.SetVisible(false);
+                float k = Mathf.Clamp01(t / scanTime);
+                holo.SetBodyAlpha(Mathf.SmoothStep(0f, 1f, k));
+                holo.SetScan(feet.position.y - 0.1f + k * 2.1f);
+                if (k > 0.6f && luc != null) luc.SetVisible(false);
                 yield return null;
             }
+            holo.SetScan(-100f);
+            if (luc != null) luc.SetVisible(false);
             yield return sayRoutine;
 
-            // 3. De dikke darm tekent zich
+            // 3. De dikke darm tekent zich, terwijl de scan zich rustig naar de speler draait
             sayRoutine = StartCoroutine(Say(line3, 5.5f));
+            Quaternion fromRot = holo.transform.rotation;
+            Quaternion toRot = holo.RotationFacing(cam.transform.position);
             t = 0;
             while (t < 3f)
             {
                 t += Time.deltaTime;
+                holo.transform.rotation = Quaternion.Slerp(fromRot, toRot, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 2f)));
                 holo.SetColonDraw(t / 3f);
                 holo.SetLabels(Mathf.Clamp01((t - 2f)), 0);
                 yield return null;
             }
+            holo.transform.rotation = toRot;
             holo.SetColonDraw(1); holo.SetLabels(1, 0);
             yield return sayRoutine;
 
