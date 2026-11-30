@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Oncologie.Core;
 using Oncologie.Dialogue;
 using Oncologie.Timeline;
+using Oncologie.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -20,7 +21,7 @@ namespace Oncologie.IRL
     ///  - GOED (2 jaar): Luc doet de test aan tafel, wordt opa bij het raam, de keuken wordt kleurrijker
     ///    (tekening en nieuwe brief op de koelkast, bloemen). Op het einde zwaait Luc naar je.
     ///  - SLECHT (3 jaar): donder bij de start. Luc voelt niets; later staat hij krom van de pijn bij het aanrecht,
-    ///    medicijnen op tafel, zijn stoel met een dekentje, en ten slotte zijn rouwkaartje naast dat van Marc.
+    ///    medicijnen op tafel, zijn stoel met een dekentje en zijn lege plek.
     /// Eindigt in exact de toestand waarmee de outro in IRL_Kitchen begint, en laadt die dan.
     /// Test: Tab = menu (1 slecht, 2 goed, 4 keuken, F = 4× sneller).
     /// </summary>
@@ -47,6 +48,7 @@ namespace Oncologie.IRL
         private float _sun0, _lamp0;
         private Volume _grade;
         private Text _calMonth, _calYear;
+        private Transform _calendar;
         private Transform _hourHand, _minuteHand;
         private int _shownMonth = -1;
         private bool _menu, _fast;
@@ -106,8 +108,9 @@ namespace Oncologie.IRL
             var air = _sound.Loop(Synth.Sound.Air, 0.25f, 3f);
             StartCoroutine(Ticking(1f, 6f));
             yield return ScreenFader.Instance.Fade(0f, 2.5f, Color.black);
-            yield return Say("Terug in de keuken. Kijk naar de klok en de kalender aan de muur.", 5f);
-            yield return Say("Luc heeft de envelop. De tijd gaat verder.", 3.8f);
+            LookHint.Show(_calendar, 8f, "kalender");
+            yield return Say("Deze keer doet Luc de test. Kijk naar de klok en de kalender aan de muur.", 5f);
+            yield return Say("De tijd gaat verder.", 3f);
 
             var pad = _sound.Loop(Synth.Sound.PadBright, 0.45f, 4f);
             GoldFigure testGhost = null, opaGhost = null;
@@ -154,6 +157,7 @@ namespace Oncologie.IRL
             var air = _sound.Loop(Synth.Sound.Air, 0.25f, 3f);
             StartCoroutine(Ticking(1f, 6f));
             yield return ScreenFader.Instance.Fade(0f, 2.5f, Color.black);
+            LookHint.Show(_calendar, 8f, "kalender");
             yield return Say("Terug in de keuken. Kijk naar de klok en de kalender aan de muur.", 5f);
 
             // De donder van de verkeerde keuze
@@ -182,7 +186,7 @@ namespace Oncologie.IRL
                         if (flow.luc != null) flow.luc.gameObject.SetActive(false); // zijn plek is leeg
                     } },
                 new Beat { month = 27f, action = () => { if (painGhost != null) StartCoroutine(FadeOutGhost(painGhost)); _heartInterval = 1.6f; } },
-                new Beat { month = 32f, atNight = true, action = () => { _heartInterval = 0f; StartCoroutine(Card()); } },
+                new Beat { month = 32f, atNight = true, action = () => { _heartInterval = 0f; } }, // het hart stopt; zijn plek blijft leeg
             };
             yield return TimeFlow(36, 28f, 11, true, beats);
             yield return new WaitForSeconds(3f);
@@ -191,29 +195,6 @@ namespace Oncologie.IRL
             _sound.FadeOut(air, 2f);
             yield return ScreenFader.Instance.Fade(1f, 2.5f, Color.black);
             SceneFlow.ReturnToIrl();
-        }
-
-        /// <summary>Luc's rouwkaartje verschijnt naast dat van Marc, met een klein licht erop.</summary>
-        private IEnumerator Card()
-        {
-            if (flow.marcCard == null) yield break;
-            var card = FuneralCard.Spawn(flow.marcCard.transform, "Luc", $"{startYear - 57} – {startYear + 3}");
-            card.alpha = 0f;
-            // Een brandende rouwkaars ervoor: in het donker trekt het vlammetje de blik
-            var l = FuneralCard.AddCandle(card, flow.marcCard.transform);
-            float lightMax = l != null ? l.intensity : 0f;
-            if (l != null) l.intensity = 0f;
-            _sound.PlayAt(Synth.Sound.Chime, card.transform.position, 0.45f, 0.5f, 1f, 20f);
-            float t = 0f;
-            while (t < 2.5f)
-            {
-                t += Time.deltaTime;
-                card.alpha = t / 2.5f;
-                if (l != null) l.intensity = Mathf.Lerp(0f, lightMax, t / 2.5f);
-                yield return null;
-            }
-            card.alpha = 1f;
-            yield return Say("Naast het kaartje van Marc staat nu dat van Luc.", 4.5f);
         }
 
         // =====================================================================
@@ -350,6 +331,7 @@ namespace Oncologie.IRL
             if (flow.rewindClock != null) pos = flow.rewindClock.transform.position + new Vector3(0.015f, -0.38f, -0.5f);
             var c = WorldUI.CreateCanvas("Kalender", null, new Vector2(300, 380), 0.001f);
             c.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, 270f, 0f));
+            _calendar = c.transform;
             WorldUI.AddPanel(c.transform, new Color(0.97f, 0.96f, 0.93f), Vector2.zero, Vector2.one);
             WorldUI.AddPanel(c.transform, new Color(0.78f, 0.16f, 0.14f), new Vector2(0f, 0.72f), Vector2.one);
             WorldUI.AddPanel(c.transform, new Color(0.2f, 0.2f, 0.2f), new Vector2(0.25f, 0.95f), new Vector2(0.3f, 1.02f));
@@ -414,6 +396,7 @@ namespace Oncologie.IRL
             _sound.PlayAt(Synth.Sound.Whoosh, pos + Vector3.up, 0.35f, 1.2f, 1f, 15f);
             _sound.PlayAt(Synth.Sound.Chime, pos + Vector3.up * 1.5f, 0.35f, color == Cold ? 0.6f : 1f, 1f, 15f);
             StartCoroutine(f.Ignite(1.6f, 0.85f));
+            LookHint.Show(f.transform, 5f);
             return f;
         }
 

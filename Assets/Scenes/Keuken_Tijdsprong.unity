@@ -1398,55 +1398,6 @@ Transform:
   - {fileID: 1496878775}
   m_Father: {fileID: 1588108441}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &80466979
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 80466981}
-  - component: {fileID: 80466980}
-  m_Layer: 0
-  m_Name: Tijdsprong
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &80466980
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 80466979}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 48618c26874d529448bf977d508972d9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Oncologie.IRL.KitchenTimelapse
-  flow: {fileID: 1393242299}
-  figureModel: {fileID: 919132149155446097, guid: 1a53adc226c426f4596f5ddbd260bc87, type: 3}
-  defaultChoice: 1
-  startYear: 2026
-  startMonth: 6
---- !u!4 &80466981
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 80466979}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &81698438
 GameObject:
   m_ObjectHideFlags: 0
@@ -15890,6 +15841,7 @@ GameObject:
   - component: {fileID: 922581817}
   - component: {fileID: 922581816}
   - component: {fileID: 922581820}
+  - component: {fileID: 922581821}
   m_Layer: 0
   m_Name: Dialogue_Canvas
   m_TagString: Untagged
@@ -15999,6 +15951,20 @@ MonoBehaviour:
   panel: {fileID: 0}
   drawOnTop: 1
   focusMaxAngle: 55
+--- !u!114 &922581821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 922581815}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 871c048a6f29fbe41be6edbbc7399bbd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Oncologie.UI.SubtitleView
+  style: {fileID: 11400000, guid: 1ba73c73e7a9c8d4e84ae17819225022, type: 2}
+  panel: {fileID: 0}
 --- !u!1 &927419509
 GameObject:
   m_ObjectHideFlags: 0
@@ -35859,6 +35825,55 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2058228566}
   m_Mesh: {fileID: 8242534725757997707, guid: 1a2be0318a57c6f4aa690267023dd4d4, type: 2}
+--- !u!1 &2064867032
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2064867034}
+  - component: {fileID: 2064867033}
+  m_Layer: 0
+  m_Name: Tijdsprong
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2064867033
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2064867032}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48618c26874d529448bf977d508972d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Oncologie.IRL.KitchenTimelapse
+  flow: {fileID: 1393242299}
+  figureModel: {fileID: 919132149155446097, guid: 1a53adc226c426f4596f5ddbd260bc87, type: 3}
+  defaultChoice: 1
+  startYear: 2026
+  startMonth: 6
+--- !u!4 &2064867034
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2064867032}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2067112246
 GameObject:
   m_ObjectHideFlags: 0
@@ -37991,4 +38006,4 @@ SceneRoots:
   - {fileID: 965626020}
   - {fileID: 1588108441}
   - {fileID: 1828918402}
-  - {fileID: 80466981}
+  - {fileID: 2064867034}

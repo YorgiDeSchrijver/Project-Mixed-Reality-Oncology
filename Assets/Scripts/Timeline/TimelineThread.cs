@@ -178,6 +178,33 @@ namespace Oncologie.Timeline
             BuildBroken(0f, 1f, 0f);
         }
 
+        /// <summary>Meteen in geknapte toestand (zonder animatie): het eind hangt doorgezakt bij <paramref name="atZ"/>, geen toekomst.</summary>
+        public void SetBrokenStatic(float atZ)
+        {
+            _broken = true;
+            _breakZ = atZ;
+            _endZ = atZ;
+            BuildBroken(0f, 1f, 0f);
+            _tail.gameObject.SetActive(false);
+        }
+
+        /// <summary>De breuk heelt: het doorgezakte eind komt terug omhoog en de draad groeit weer verder tot <paramref name="endZ"/>.</summary>
+        public IEnumerator Repair(float endZ, float duration)
+        {
+            float lift = duration * 0.45f, t = 0f;
+            while (t < lift)
+            {
+                t += Time.deltaTime;
+                BuildBroken(0f, 1f - Mathf.SmoothStep(0f, 1f, t / lift), 0f);
+                _tail.gameObject.SetActive(false);
+                yield return null;
+            }
+            _broken = false;
+            _endZ = _breakZ;
+            _dirty = true;
+            yield return GrowTo(endZ, duration - lift);
+        }
+
         private void BuildBroken(float whip, float sag, float drop)
         {
             _pts.Clear(); _ptZ.Clear();

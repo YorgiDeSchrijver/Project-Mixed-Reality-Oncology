@@ -138,7 +138,7 @@ namespace Oncologie.Dialogue
                 onLineStarted?.Invoke(line);
 
                 // 2. Speel eventuele voice-over clip
-                float duration = line.displayDuration;
+                float duration = line.displayDuration * Oncologie.UI.SubtitleView.ReadingTimeMultiplier;
                 if (line.voiceClip != null && voiceAudioSource != null)
                 {
                     voiceAudioSource.clip = line.voiceClip;
@@ -231,6 +231,20 @@ namespace Oncologie.Dialogue
             Add("Keuze_A_Negeren", "Envelop in de vuilbak",
                 Luc("Zie ge wel. Weg ermee. Nog een jaar kiplekker!", 3.8f),
                 Narrator("De brief belandt in de vuilbak. Luc voelt niets, dus hij denkt dat er niets is.", 5.5f));
+
+            Add("Keuze_B_Uitstel", "Eerste keer: envelop aan Luc gegeven, maar hij stelt het uit",
+                Me("Papa, doe die test. Het is gratis en het duurt maar vijf minuten.", 4.5f),
+                Luc("Ja, ja… Ik doe hem wel. Later. Eerst taart, hè.", 4.2f),
+                Narrator("Luc legt de brief op de kast. Later wordt nooit.", 4.5f));
+
+            Add("Tweede_Kans", "Terug naar de verjaardag, na de zwarte kamer",
+                Narrator("Terug naar zijn verjaardag. Deze keer weet jij wat er kan gebeuren.", 5.0f),
+                Luc("Wat kijkt gij zo? 't Is feest, hè!", 3.2f),
+                Narrator("De envelop hangt nog op de koelkast. Geef hem aan Luc, en laat niet los.", 5.0f));
+
+            Add("Keuze_B_Tweede", "Tweede kans: envelop aan Luc gegeven",
+                Me("Papa, ik meen het. Doe die test. Vijf minuten. Voor mij.", 4.5f),
+                Luc("…Gij laat het niet los, hè. Goed dan. Voor u. Ik doe hem deze week nog.", 5.2f));
 
             Add("Keuze_A_Niets", "Speler deed niets",
                 Luc("Laat die brief maar hangen. Taart!", 3.0f),

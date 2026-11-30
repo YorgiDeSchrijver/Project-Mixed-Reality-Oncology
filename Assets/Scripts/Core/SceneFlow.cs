@@ -22,7 +22,13 @@ namespace Oncologie.Core
 
         /// <summary>De abstracte zwarte kamer "De Draad" (proloog vóór de keuken, finale na de darm).</summary>
         public const string TimelineScene = "Timeline_DeDraad";
-        public enum TimelinePart { None, Prologue, Finale }
+        public enum TimelinePart { None, Prologue, Finale, Rewind }
+
+        /// <summary>
+        /// Tweede kans: na het (altijd) slechte eerste einde en de zwarte kamer kom je terug op het moment van de envelop.
+        /// Dan kan je Luc wél overtuigen. Wordt gereset door ResetSession (volledig opnieuw beginnen).
+        /// </summary>
+        public static bool SecondChance { get; private set; }
         /// <summary>Oud: na de darm de finale in de zwarte kamer. Staat uit; de zwarte kamer blijft bereikbaar via het testmenu.</summary>
         public static bool TimelineAfterColon = false;
 
@@ -80,6 +86,15 @@ namespace Oncologie.Core
             else ReturnToIrl();
         }
 
+        /// <summary>Vanuit de zwarte kamer terug naar de verjaardag, meteen bij de envelop.</summary>
+        public static void StartSecondChance()
+        {
+            SecondChance = true;
+            ReturningFromColon = false;
+            PlayerChoice = ScreeningChoice.None;
+            Load(IrlScene);
+        }
+
         public static void ReturnToIrl()
         {
             ReturningFromColon = true;
@@ -101,6 +116,7 @@ namespace Oncologie.Core
         {
             PlayerChoice = ScreeningChoice.None;
             ReturningFromColon = false;
+            SecondChance = false;
         }
 
         /// <summary>Wordt door de IRL-scène aangeroepen zodra de terugkeer verwerkt is.</summary>
@@ -127,6 +143,7 @@ namespace Oncologie.Core
             _loading = false;
             _enteredFromIrl = false;
             _timelineRequest = TimelinePart.None;
+            SecondChance = false;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }

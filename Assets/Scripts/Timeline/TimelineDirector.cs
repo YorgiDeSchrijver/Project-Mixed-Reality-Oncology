@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Oncologie.Core;
 using Oncologie.Dialogue;
 using Oncologie.IRL;
+using Oncologie.UI;
 using UnityEngine;
 using UnityEngine.XR;
 
@@ -118,7 +119,8 @@ namespace Oncologie.Timeline
                           Synth.Sound.Bell3, Synth.Sound.Bell4, Synth.Sound.Bell5, Synth.Sound.Bell6);
 
             BuildWorld(part);
-            yield return part == SceneFlow.TimelinePart.Finale ? Finale(choice == ScreeningChoice.InsistedKeys) : Prologue();
+            if (part == SceneFlow.TimelinePart.Rewind) yield return Rewind();
+            else yield return part == SceneFlow.TimelinePart.Finale ? Finale(choice == ScreeningChoice.InsistedKeys) : Prologue();
         }
 
         private void SetupDarkness()
@@ -158,6 +160,8 @@ namespace Oncologie.Timeline
         private void BuildWorld(SceneFlow.TimelinePart part)
         {
             _world = new GameObject("Wereld (schuift door de tijd)").transform;
+            // "Terugspoelen" na het slechte einde: bewust leeg. Alleen de draad, de envelop en Luc.
+            bool minimal = part == SceneFlow.TimelinePart.Rewind;
 
             // Platform onder de speler (beweegt niet mee)
             var disc = new GameObject("Platform");
@@ -179,19 +183,19 @@ namespace Oncologie.Timeline
             main.startColor = new Color(1f, 0.75f, 0.35f, 0.55f);
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.maxParticles = 900;
-            var em = _dust.emission; em.rateOverTime = 50f;
+            var em = _dust.emission; em.rateOverTime = minimal ? 16f : 50f;
             var sh = _dust.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(26f, 9f, 80f);
             _dust.Play();
 
             // De draad
             _thread = new GameObject("Levensdraad").AddComponent<TimelineThread>();
             _thread.transform.SetParent(_world, false);
-            _thread.Init(ThreadRed, part == SceneFlow.TimelinePart.Prologue ? 4.2f : YearZ(AgeEnd));
+            _thread.Init(ThreadRed, part == SceneFlow.TimelinePart.Prologue ? 4.2f : minimal ? ForkZ : YearZ(AgeEnd));
             _thread.Hand = _hand;
 
             // Jaartallen
             var gold = WorldUI.Unlit(new Color(1f, 0.75f, 0.3f), false, true);
-            for (int age = Age0; age <= AgeEnd; age++)
+            for (int age = Age0; age <= (minimal ? Age0 - 1 : AgeEnd); age++)
             {
                 var m = new GameObject("Jaar_" + age).transform;
                 m.SetParent(_world, false);
@@ -225,14 +229,17 @@ namespace Oncologie.Timeline
             _knot.gameObject.AddComponent<MeshRenderer>().sharedMaterial = _knotMat;
             _knot.gameObject.SetActive(false);
 
-            BuildTableaux(part);
+            if (!minimal)
+            {
+                BuildTableaux(part);
 
-            // Herinneringen, verre draden van andere mensen en de grote klok
-            _amb = gameObject.AddComponent<TimelineAmbience>();
-            _amb.Build(_world);
-            StartCoroutine(_amb.FadeAll(0f, 0f, 0.01f));
+                // Herinneringen, verre draden van andere mensen en de grote klok
+                _amb = gameObject.AddComponent<TimelineAmbience>();
+                _amb.Build(_world);
+                StartCoroutine(_amb.FadeAll(0f, 0f, 0.01f));
+            }
 
-            SetNow(0f);
+            SetNow(minimal ? ForkZ - 4.3f : 0f);
         }
 
         /// <summary>Een klavervormige knoop (trefoil) als buis: de draad legt hier een knoop.</summary>
@@ -441,7 +448,7 @@ namespace Oncologie.Timeline
                 SetNow(Mathf.Lerp(from, z, Mathf.SmoothStep(0f, 1f, t / dur)));
                 if (nextAge <= AgeEnd && _now + 0.5f >= YearZ(nextAge))
                 {
-                    if (_yearMarkers[nextAge - Age0].gameObject.activeInHierarchy)
+                    if (nextAge - Age0 < _yearMarkers.Count && _yearMarkers[nextAge - Age0].gameObject.activeInHierarchy)
                         sound.PlayAt(Synth.Sound.Bell1 + (nextAge - Age0) % 6, _yearMarkers[nextAge - Age0].position, 0.4f);
                     nextAge++;
                 }
@@ -472,6 +479,7 @@ namespace Oncologie.Timeline
                 if (Input.GetKeyDown(KeyCode.Alpha2)) { Time.timeScale = 1f; SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.InsistedKeys); }
                 if (Input.GetKeyDown(KeyCode.Alpha3)) { Time.timeScale = 1f; SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Prologue, ScreeningChoice.None); }
                 if (Input.GetKeyDown(KeyCode.Alpha4)) { Time.timeScale = 1f; SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
+                if (Input.GetKeyDown(KeyCode.Alpha5)) { Time.timeScale = 1f; SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Rewind, ScreeningChoice.IgnoredTrash); }
             }
             if (Input.GetKeyDown(KeyCode.F)) { _fast = !_fast; Time.timeScale = _fast ? 4f : 1f; }
         }
@@ -489,7 +497,7 @@ namespace Oncologie.Timeline
             GUILayout.BeginArea(new Rect(10, 10, 360, 150), GUI.skin.box);
             GUILayout.Label("<b>DE DRAAD – zwarte kamer</b>");
             GUILayout.Label("1 = finale slecht      2 = finale goed");
-            GUILayout.Label("3 = proloog (haak)    4 = naar de keuken");
+            GUILayout.Label("3 = proloog (oud)    4 = naar de keuken    5 = terugspoelen");
             GUILayout.Label($"F = 4× sneller ({(_fast ? "aan" : "uit")})  ·  klik/spatie = aan de draad trekken");
             GUILayout.EndArea();
         }
@@ -792,6 +800,71 @@ namespace Oncologie.Timeline
             float t = 0f;
             while (t < duration) { t += Time.deltaTime; _thread.SetAlpha(Mathf.Lerp(1f - to, to, t / duration)); yield return null; }
             _thread.SetAlpha(to);
+        }
+
+        // =====================================================================
+        // TERUGSPOELEN – na het slechte einde, leidt naar de tweede kans
+        // =====================================================================
+
+        /// <summary>
+        /// Eén ding om naar te kijken: recht voor je loopt de grijze, opgebrande draad naar de plek waar hij knapte.
+        /// Daar zweeft de envelop, en daarachter staat Luc, nog maar een schim. Je trekt aan de draad: van je hand
+        /// naar de breuk stroomt het leven terug (rood), de breuk heelt, Luc licht op. Terug naar zijn verjaardag.
+        /// </summary>
+        private IEnumerator Rewind()
+        {
+            _air = sound.Loop(Synth.Sound.Air, 0.3f, 3f);
+            _pad = sound.Loop(Synth.Sound.Pad, 0.35f, 5f);
+            _thread.Settle(AshColor);
+            _thread.SetBrokenStatic(ForkZ);
+            var dm = _dust.main; dm.startColor = new Color(0.6f, 0.55f, 0.5f, 0.35f);
+
+            Vector3 breakLocal = _thread.PointAt(ForkZ);
+            _envelope.transform.localPosition = breakLocal + new Vector3(0.3f, 0.5f, 0f);
+            var lucPos = new Vector3(0.35f, 0f, ForkZ + 1.3f);
+            var luc = GoldFigure.Create(figureModel, GoldFigure.Pose.Stand, 1.75f, _world, lucPos, 190f, GoldFigure.Gold, 0f);
+
+            yield return ScreenFader.Instance.Fade(0f, 3f, Color.black);
+            StartCoroutine(luc.Ignite(2.5f, 0.28f));
+            LookHint.Show(_envelope.transform, 0f, "envelop");
+            yield return Say("Dit is waar het misliep.", 3.6f);
+            yield return Say("Op zijn verjaardag hing de envelop gewoon op de koelkast. En niemand deed iets.", 5.2f);
+            yield return Say("Wat als je nog één kans kreeg?", 3.6f);
+
+            yield return WaitForPull("Trek aan de draad (trekker).", "Klik om aan de draad te trekken.", 10f);
+
+            // Het leven stroomt terug: van je hand naar de breuk wordt de draad weer rood, het hart klopt weer
+            StartHeart(1.4f, _hand);
+            float originUv = _thread.UvAt(_now + 0.9f);
+            float reach = Mathf.Max(0.01f, _thread.UvAt(ForkZ) - originUv);
+            StartCoroutine(TravelTo(ForkZ - 1.8f, 0.5f));
+            float t = 0f;
+            while (t < 4f)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, t / 4f);
+                _thread.SetWave(ThreadRed, new Color(1f, 0.75f, 0.45f), originUv, Mathf.Max(0.0001f, reach * k));
+                _heartInterval = Mathf.Lerp(1.4f, 0.9f, k);
+                yield return null;
+            }
+            _thread.Settle(ThreadRed);
+
+            // De breuk heelt, Luc licht op
+            Vector3 breakWorld = _thread.WorldAt(ForkZ);
+            sound.PlayAt(Synth.Sound.Chime, breakWorld, 0.8f);
+            sound.Play2D(Synth.Sound.Whoosh, 0.5f, 0.8f);
+            Fx.Burst(breakWorld, 120, new Color(1f, 0.8f, 0.45f), 1.2f, 0.03f, -0.02f, 0.05f, 1.8f);
+            StartCoroutine(_thread.Repair(ForkZ + 8f, 2.6f));
+            StartCoroutine(luc.Ignite(1.5f, 1f));
+            yield return new WaitForSeconds(2.4f);
+            yield return Say("Ga terug naar die dag. Geef hem de envelop.", 4.4f);
+
+            LookHint.Hide();
+            _heartInterval = 0f;
+            sound.FadeOut(_pad, 1.5f);
+            sound.FadeOut(_air, 1.5f);
+            yield return ScreenFader.Instance.Fade(1f, 1.8f, Color.white);
+            SceneFlow.StartSecondChance();
         }
 
         // =====================================================================
