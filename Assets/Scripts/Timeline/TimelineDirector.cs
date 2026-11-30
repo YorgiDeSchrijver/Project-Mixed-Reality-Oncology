@@ -73,6 +73,9 @@ namespace Oncologie.Timeline
         private Coroutine _heartRoutine;
         private AudioSource _pad, _air, _drone;
         private ParticleSystem _dust;
+        private TimelineAmbience _amb;
+        private bool _ticking;
+        private float _tickInterval = 1f;
 
         private class Tableau
         {
@@ -223,7 +226,13 @@ namespace Oncologie.Timeline
             _knot.gameObject.SetActive(false);
 
             BuildTableaux(part);
-            SetNow(part == SceneFlow.TimelinePart.Finale ? -2.5f : 0f);
+
+            // Herinneringen, verre draden van andere mensen en de grote klok
+            _amb = gameObject.AddComponent<TimelineAmbience>();
+            _amb.Build(_world);
+            StartCoroutine(_amb.FadeAll(0f, 0f, 0.01f));
+
+            SetNow(0f);
         }
 
         /// <summary>Een klavervormige knoop (trefoil) als buis: de draad legt hier een knoop.</summary>
@@ -284,46 +293,67 @@ namespace Oncologie.Timeline
 
         private Vector3 Local(Vector3 world) => _world.InverseTransformPoint(world);
 
+        /// <summary>Kijkrichting (yaw) van een figuur op <paramref name="from"/> naar een punt.</summary>
+        private static float Face(Vector3 from, Vector3 to)
+        {
+            Vector3 d = to - from; d.y = 0f;
+            return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
+        /// De momenten staan NAAST en ROND het pad (niet ervoor): je moet opzij en achterom kijken.
+        /// 57 rechts naast je, het feest van 60 aan beide kanten (je schuift onder de "60" door), 62 wandelt met je mee.
+        /// </summary>
         private void BuildTableaux(SceneFlow.TimelinePart part)
         {
-            // 57: Luc met zijn verjaardagstaart (in de proloog staat Luc zelf centraal)
+            // 57: Luc met zijn verjaardagstaart, rechts naast je (in de proloog staat Luc zelf centraal)
             if (part == SceneFlow.TimelinePart.Finale)
             {
-                var t = new Tableau { age = 57, z = 1.5f, anchor = new Vector3(2.0f, 1.2f, 1.6f) };
-                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, new Vector3(2.0f, 0f, 1.6f), -120f);
+                var pos = new Vector3(1.55f, 0f, 0.35f);
+                var t = new Tableau { age = 57, z = 0.35f, anchor = pos + Vector3.up * 1.2f };
+                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, pos, Face(pos, new Vector3(0f, 0f, -0.3f)));
                 Vector3 hands = (luc.AnchorWorld(GoldFigure.Anchor.LeftHand) + luc.AnchorWorld(GoldFigure.Anchor.RightHand)) * 0.5f;
                 Prop(t, PrimitiveType.Cylinder, Local(hands) + Vector3.up * 0.05f, new Vector3(0.3f, 0.05f, 0.3f), Quaternion.identity, GoldFigure.Gold, 0.5f);
                 _tableaux.Add(t);
             }
 
-            // 58: Luc wordt opa – de baby ligt in zijn handen
+            // 58: Luc wordt opa – rechts van het pad, de baby in zijn handen
             {
-                float z = YearZ(58) + 0.6f, yaw = -125f;
-                var t = new Tableau { age = 58, z = z, anchor = new Vector3(2.1f, 1.2f, z) };
-                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, new Vector3(2.1f, 0f, z), yaw);
+                float z = YearZ(58) + 0.4f;
+                var pos = new Vector3(1.85f, 0f, z);
+                float yaw = Face(pos, new Vector3(0f, 0f, z - 0.6f));
+                var t = new Tableau { age = 58, z = z, anchor = pos + Vector3.up * 1.2f };
+                var luc = Fig(t, GoldFigure.Pose.Hold, 1.75f, pos, yaw);
                 Vector3 hands = (luc.AnchorWorld(GoldFigure.Anchor.LeftHand) + luc.AnchorWorld(GoldFigure.Anchor.RightHand)) * 0.5f;
                 Prop(t, PrimitiveType.Capsule, Local(hands) + Vector3.up * 0.06f, new Vector3(0.13f, 0.15f, 0.13f), Quaternion.Euler(0f, yaw + 90f, 90f), GoldFigure.Gold, 0.55f);
                 _tableaux.Add(t);
             }
 
-            // 60: zestig – het gezin juicht
+            // 60: het feest – het gezin staat aan BEIDE kanten van het pad, de "60" hangt erboven
             {
-                float z = YearZ(60) + 0.8f, yaw = 120f;
-                var c = new Vector3(-2.6f, 0f, z);
-                var t = new Tableau { age = 60, z = z, anchor = c + Vector3.up * 1.2f };
-                Fig(t, GoldFigure.Pose.Cheer, 1.75f, c, yaw);
-                Fig(t, GoldFigure.Pose.Wave, 1.68f, c + Dir(yaw, new Vector3(0.85f, 0f, -0.3f)), yaw - 15f, waveClip, 1.1f);
-                Fig(t, GoldFigure.Pose.Stand, 1.62f, c + Dir(yaw, new Vector3(-0.85f, 0f, -0.25f)), yaw + 15f);
-                Fig(t, GoldFigure.Pose.Cheer, 1.05f, c + Dir(yaw, new Vector3(-0.45f, 0f, 0.55f)), yaw);
-                t.label = MakeLabel(_world, "60", c + Vector3.up * 2.45f, 220, 0.003f);
+                float z = YearZ(60) + 0.5f;
+                var t = new Tableau { age = 60, z = z, anchor = new Vector3(0f, 1.6f, z) };
+                var p1 = new Vector3(-1.9f, 0f, z + 0.4f);
+                var p2 = new Vector3(1.9f, 0f, z + 0.1f);
+                var p3 = new Vector3(2.2f, 0f, z - 1.0f);
+                var p4 = new Vector3(-1.35f, 0f, z - 0.7f);
+                var p5 = new Vector3(-2.3f, 0f, z - 1.4f);
+                var c = new Vector3(0f, 0f, z);
+                Fig(t, GoldFigure.Pose.Cheer, 1.75f, p1, Face(p1, c));
+                Fig(t, GoldFigure.Pose.Wave, 1.68f, p2, Face(p2, c), waveClip, 1.1f);
+                Fig(t, GoldFigure.Pose.Stand, 1.62f, p3, Face(p3, c));
+                Fig(t, GoldFigure.Pose.Cheer, 1.05f, p4, Face(p4, c));
+                Fig(t, GoldFigure.Pose.Wave, 1.7f, p5, Face(p5, c), waveClip, 1.6f);
+                t.label = MakeLabel(_world, "60", new Vector3(0f, 3.1f, z), 220, 0.003f);
                 _tableaux.Add(t);
             }
 
-            // 62: hand in hand met het kleinkind (de handen raken elkaar echt)
+            // 62: hand in hand met het kleinkind – ze wandelen links naast je mee, de toekomst in
             {
-                float z = YearZ(62) + 0.6f, yaw = -120f;
-                var c = new Vector3(2.3f, 0f, z);
+                float z = YearZ(62) + 0.3f;
+                var c = new Vector3(-1.9f, 0f, z);
                 var t = new Tableau { age = 62, z = z, anchor = c + Vector3.up * 1.2f };
+                float yaw = 12f;
                 var luc = Fig(t, GoldFigure.Pose.HandDown, 1.75f, c, yaw);
                 Vector3 lucHand = luc.AnchorWorld(GoldFigure.Anchor.LeftHand);
                 var probe = GoldFigure.Create(figureModel, GoldFigure.Pose.ReachUp, 1f, null, Vector3.zero, 0f, GoldFigure.Gold, 0f);
@@ -335,10 +365,11 @@ namespace Oncologie.Timeline
                 _tableaux.Add(t);
             }
 
-            // 65: samen op een bankje
+            // 65: samen op een bankje, rechts van het pad
             {
-                float z = YearZ(65) + 0.6f, yaw = 120f;
-                var c = new Vector3(-2.4f, 0f, z);
+                float z = YearZ(65) + 0.4f;
+                var c = new Vector3(2.0f, 0f, z);
+                float yaw = Face(c, new Vector3(0f, 0f, z));
                 var t = new Tableau { age = 65, z = z, anchor = c + Vector3.up * 1f };
                 var luc = Fig(t, GoldFigure.Pose.Sit, 1.75f, c, yaw);
                 Fig(t, GoldFigure.Pose.Sit, 1.68f, c + Dir(yaw, new Vector3(-0.62f, 0f, 0f)), yaw);
@@ -668,6 +699,7 @@ namespace Oncologie.Timeline
             _thread.SetAlpha(0f);
             _air = sound.Loop(Synth.Sound.Air, 0.35f, 4f);
             _pad = sound.Loop(Synth.Sound.Pad, 0.55f, 6f);
+            StartCoroutine(_amb.FadeAll(0f, 1f, 6f));
             yield return ScreenFader.Instance.Fade(0f, 3f, Color.black);
 
             // Luc, met de rug naar je toe
@@ -728,6 +760,7 @@ namespace Oncologie.Timeline
             _heartInterval = 0f;
             foreach (var tab in _tableaux) StartCoroutine(ShowTableau(tab, 0f, 1.2f, false));
             if (_flame != null) _flame.Stop();
+            StartCoroutine(_amb.FadeAll(1f, 0.15f, 1.2f));
             _labelsOn = false;
             StartCoroutine(luc.FadeTo(0f, 1.2f));
             StartCoroutine(ScaleTo(_knot, 0f, 1.2f));
@@ -771,6 +804,7 @@ namespace Oncologie.Timeline
             _pad = sound.Loop(Synth.Sound.Pad, 0.55f, 5f);
             foreach (var tab in _tableaux) SetTableauAlpha(tab, 0f);
             ShowKnot(ForkZ, 1.2f);
+            StartCoroutine(_amb.FadeAll(0f, 1f, 5f));
             yield return ScreenFader.Instance.Fade(0f, 3f, Color.black);
 
             yield return Say("Terug uit de darm. Nu kijken we vooruit.", 4f);
@@ -780,9 +814,11 @@ namespace Oncologie.Timeline
             sound.Play2D(Synth.Sound.Whoosh, 0.5f);
             yield return Say("Dit is de levensdraad van Luc. Elke stap vooruit is een jaar.", 5f);
 
+            var t57 = Find(57);
+            if (t57 != null) sound.PlayAt(Synth.Sound.Bell1, TableauWorld(t57), 0.7f);
+            yield return Say("Naast je staat Luc. Vandaag zevenenvijftig.", 4f);
             StartHeart(1.0f, _knot);
-            yield return TravelTo(-0.9f);
-            yield return Say("Daar, op de draad: de knoop. De poliep. Hij groeit, maar Luc voelt niets.", 5.6f);
+            yield return Say("Voor je, op de draad: een knoop. De poliep. Hij groeit, maar Luc voelt niets.", 5.6f);
 
             // Tot vlak voor de knoop – het moment van de envelop. Niet te dichtbij: het stuk draad tussen jou en de
             // knoop moet goed zichtbaar blijven (daarover brandt in het slechte einde het lontje naar je toe).
@@ -794,13 +830,17 @@ namespace Oncologie.Timeline
                 ? "Jij gaf hem aan Luc. Vijf minuten, een staafje, de brievenbus."
                 : "Hij belandde in de vuilbak. Niemand die het merkte.", 5f);
 
+            _tickInterval = 1f;
+            StartCoroutine(ClockTicks());
             yield return WaitForPull("Trek aan de draad (trekker).", "Klik om aan de draad te trekken.", 8f);
 
-            // Spanning, dan stilte
+            // Spanning (de klok tikt steeds sneller), dan stilte
             sound.Play2D(Synth.Sound.Riser, 0.85f);
             _thread.SetTremble(0.03f);
             StartHeart(0.5f, _knot);
-            yield return new WaitForSeconds(2.8f);
+            float rt = 0f;
+            while (rt < 2.8f) { rt += Time.deltaTime; _tickInterval = Mathf.Lerp(0.8f, 0.18f, rt / 2.8f); yield return null; }
+            _ticking = false;
             _thread.SetTremble(0f);
             _heartInterval = 0f;
             sound.FadeOut(_pad, 0.3f);
@@ -808,6 +848,17 @@ namespace Oncologie.Timeline
             yield return new WaitForSeconds(0.9f);
 
             if (good) yield return GoodEnding(); else yield return BadEnding();
+        }
+
+        private IEnumerator ClockTicks()
+        {
+            _ticking = true;
+            while (_ticking)
+            {
+                var clock = _amb != null ? _amb.Clock : null;
+                if (clock != null) sound.PlayAt(Synth.Sound.Tick, clock.position, 0.7f, 1f, 4f, 50f);
+                yield return new WaitForSeconds(_tickInterval);
+            }
         }
 
         // ---------------------------------------------------------------- slecht
@@ -837,6 +888,7 @@ namespace Oncologie.Timeline
             _knot.gameObject.SetActive(false);
             StartCoroutine(_thread.Snap(ForkZ));
             StartCoroutine(FallAway(_envelope.transform, 2.5f));
+            StartCoroutine(_amb.FutureFallsAway(ForkZ));
 
             // Er ís geen toekomst meer: alles verderop dooft uit, van dichtbij naar ver
             var dm = _dust.main; dm.startColor = new Color(0.45f, 0.4f, 0.38f, 0.35f);
@@ -852,6 +904,7 @@ namespace Oncologie.Timeline
             }
             for (int age = Age0; age <= AgeEnd; age++)
                 if (YearZ(age) > ForkZ) _yearMarkers[age - Age0].gameObject.SetActive(false);
+            StartCoroutine(_amb.SnapOtherThreads(_now, sound, 3));
             yield return new WaitForSeconds(2.4f);
 
             // Het losse eind aan jouw kant begint te smeulen en brandt terug naar je hand
@@ -963,6 +1016,7 @@ namespace Oncologie.Timeline
             StartCoroutine(ScreenFader.Instance.Fade(0f, 1.2f, new Color(1f, 0.85f, 0.5f)));
             sound.Play2D(Synth.Sound.Fanfare, 0.95f);
             StartCoroutine(GoldSpread());
+            StartCoroutine(_amb.Brighten());
             StartCoroutine(Fireworks(9));
             var dm = _dust.main; dm.startColor = new Color(1f, 0.85f, 0.45f, 0.75f);
             yield return new WaitForSeconds(2.2f);
@@ -1033,7 +1087,7 @@ namespace Oncologie.Timeline
         private IEnumerator LightStop(int age, string text)
         {
             var tab = Find(age);
-            float target = (tab != null ? tab.z : YearZ(age)) - 2.2f;
+            float target = (tab != null ? tab.z : YearZ(age)) - (age == 60 ? 0f : 0.3f); // naast/tussen de figuren stoppen
             yield return TravelTo(target, 0.9f);
             if (tab != null)
             {

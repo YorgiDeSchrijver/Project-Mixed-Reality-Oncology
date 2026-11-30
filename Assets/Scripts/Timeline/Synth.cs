@@ -29,7 +29,8 @@ namespace Oncologie.Timeline
             Crumble,    // gouden silhouet valt uiteen tot stof
             Whoosh,     // luchtverplaatsing
             Riser,      // spanning die opbouwt vóór de breuk
-            Bell1, Bell2, Bell3, Bell4, Bell5, Bell6 // pentatonische tikjes per jaar
+            Bell1, Bell2, Bell3, Bell4, Bell5, Bell6, // pentatonische tikjes per jaar
+            Tick        // tik van de grote klok
         }
 
         public static bool IsLoop(Sound s) => s == Sound.Pad || s == Sound.PadBright || s == Sound.Air || s == Sound.Drone;
@@ -51,6 +52,7 @@ namespace Oncologie.Timeline
                 case Sound.Crumble: return Crumble();
                 case Sound.Whoosh: return Whoosh();
                 case Sound.Riser: return Riser();
+                case Sound.Tick: return Tick();
                 default:
                     int n = s - Sound.Bell1;
                     float[] notes = { 587.33f, 659.26f, 739.99f, 880f, 987.77f, 1174.66f };
@@ -452,6 +454,19 @@ namespace Oncologie.Timeline
                 d[i] = (lp * 0.8f + (float)Math.Sin(phase) * 0.35f) * k * k * trem;
             }
             Normalize(d, 0.85f);
+            return d;
+        }
+
+        private static float[] Tick()
+        {
+            var d = New(0.12f);
+            var r = new Rng(131);
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate;
+                d[i] = (i < 40 ? r.Next() * 0.8f : 0f) + Sin(2400f, t) * Mathf.Exp(-t * 90f) * 0.6f + Sin(1200f, t) * Mathf.Exp(-t * 60f) * 0.3f;
+            }
+            Normalize(d, 0.6f);
             return d;
         }
 
