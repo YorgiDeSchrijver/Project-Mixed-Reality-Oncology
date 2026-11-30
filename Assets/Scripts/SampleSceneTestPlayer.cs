@@ -166,11 +166,21 @@ public sealed class SampleSceneTestPlayer : MonoBehaviour
     /// <summary>Eerst een exacte straal; mist die een voorwerp, dan een dikkere straal zodat kleine dingen ook vanop afstand lukken.</summary>
     private bool AimCast(Ray ray, out RaycastHit hit)
     {
-        bool direct = Physics.Raycast(ray, out hit, grabReach, ~0, QueryTriggerInteraction.Ignore);
+        // Eigen lichaam (CharacterController) en vastgehouden voorwerp negeren: anders blokkeert je eigen capsule
+        // de straal als je naar beneden kijkt (bv. naar de aansteker op tafel).
+        bool direct = false;
+        hit = default;
+        float best = float.MaxValue;
+        foreach (var h in Physics.RaycastAll(ray, grabReach, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (IsOwn(h.collider) || h.distance >= best) continue;
+            best = h.distance; hit = h; direct = true;
+        }
         if (direct && (hit.collider.GetComponentInParent<InteractableItem>() != null || hit.collider.GetComponentInParent<ClickableObject>() != null))
             return true;
         foreach (var h in Physics.SphereCastAll(ray, aimRadius, grabReach, ~0, QueryTriggerInteraction.Ignore))
         {
+            if (IsOwn(h.collider)) continue;
             if (direct && h.distance > hit.distance + 0.3f) continue; // niet door muren heen
             if (h.collider.GetComponentInParent<InteractableItem>() != null || h.collider.GetComponentInParent<ClickableObject>() != null)
             {
@@ -180,6 +190,9 @@ public sealed class SampleSceneTestPlayer : MonoBehaviour
         }
         return direct;
     }
+
+    private bool IsOwn(Collider c) =>
+        c.transform.IsChildOf(transform) || (_held != null && c.transform.IsChildOf(_held.transform));
 
     private void DropHeld()
     {

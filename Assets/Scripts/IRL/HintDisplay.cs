@@ -41,7 +41,7 @@ namespace Oncologie.IRL
                 if (active != null && _instance.transform.parent != active.transform)
                 {
                     _instance.transform.SetParent(active.transform, false);
-                    _instance.transform.localPosition = new Vector3(0, -0.40f, 1.3f);
+                    _instance.transform.localPosition = new Vector3(0, -0.22f, 1.3f);
                     _instance.transform.localRotation = Quaternion.Euler(12f, 0, 0);
                 }
                 return _instance;
@@ -49,7 +49,7 @@ namespace Oncologie.IRL
             var cam = WorldUI.MainCamera();
             if (cam == null) return null;
             var canvas = WorldUI.CreateCanvas("HintDisplay", cam.transform, new Vector2(1100, 120), 0.001f);
-            canvas.transform.localPosition = new Vector3(0, -0.40f, 1.3f);
+            canvas.transform.localPosition = new Vector3(0, -0.22f, 1.3f);
             canvas.transform.localRotation = Quaternion.Euler(12f, 0, 0);
             _instance = canvas.gameObject.AddComponent<HintDisplay>();
             _instance._canvas = canvas;
