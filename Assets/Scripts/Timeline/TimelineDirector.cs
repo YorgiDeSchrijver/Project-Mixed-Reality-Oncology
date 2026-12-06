@@ -551,7 +551,7 @@ namespace Oncologie.Timeline
         {
             if (DialogueManager.Instance != null)
                 DialogueManager.Instance.PlaySingleLine(new DialogueLine("Verteller", NarratorColor, text, seconds - 0.4f) { pauseAfter = 0.2f });
-            yield return new WaitForSeconds(seconds);
+            yield return new WaitForSeconds(Mathf.Max(seconds, VoiceLibrary.Length("Verteller", text) + 0.6f));
         }
 
         private Tableau Find(int age) => _tableaux.Find(t => t.age == age);
@@ -828,7 +828,7 @@ namespace Oncologie.Timeline
             StartCoroutine(luc.Ignite(2.5f, 0.28f));
             LookHint.Show(_envelope.transform, 0f, "envelop");
             yield return Say("Dit is waar het misliep.", 3.6f);
-            yield return Say("Op zijn verjaardag hing de envelop gewoon op de koelkast. En niemand deed iets.", 5.2f);
+            yield return Say("Op zijn verjaardag lag de envelop gewoon klaar. Luc schoof hem voor zich uit.", 5.2f);
             yield return Say("Wat als je nog één kans kreeg?", 3.6f);
 
             yield return WaitForPull("Trek aan de draad (trekker).", "Klik om aan de draad te trekken.", 10f);

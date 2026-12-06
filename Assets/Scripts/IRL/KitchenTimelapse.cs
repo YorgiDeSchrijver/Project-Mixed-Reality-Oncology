@@ -163,7 +163,7 @@ namespace Oncologie.IRL
             // De donder van de verkeerde keuze
             _sound.Play2D(Synth.Sound.Thunder, 0.9f);
             yield return Flicker();
-            yield return Say("De envelop ligt in de vuilbak. De tijd gaat verder.", 4f);
+            yield return Say("Luc deed de test niet. De tijd gaat verder.", 4f);
 
             var pad = _sound.Loop(Synth.Sound.Pad, 0.4f, 4f);
             AudioSource drone = null;
@@ -454,7 +454,7 @@ namespace Oncologie.IRL
         {
             if (DialogueManager.Instance != null)
                 DialogueManager.Instance.PlaySingleLine(new DialogueLine("Verteller", NarratorColor, text, seconds - 0.4f) { pauseAfter = 0.2f });
-            yield return new WaitForSeconds(seconds);
+            yield return new WaitForSeconds(Mathf.Max(seconds, VoiceLibrary.Length("Verteller", text) + 0.6f));
         }
 
         // =====================================================================

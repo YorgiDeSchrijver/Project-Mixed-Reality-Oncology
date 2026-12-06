@@ -43,6 +43,7 @@ public static class KitchenTimelapseBuilder
         scenes.Insert(0, new EditorBuildSettingsScene(Src, true));
         scenes.Insert(1, new EditorBuildSettingsScene(Dst, true));
         EditorBuildSettings.scenes = scenes.ToArray();
+        DemoSetup.PutMenuFirst(); // startmenu (indien aanwezig) blijft de allereerste scène
         Debug.Log("Keuken door de jaren gebouwd: " + Dst);
     }
 }

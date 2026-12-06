@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -81,9 +82,38 @@ namespace Oncologie.Core
         /// <summary>Einde van de darmrit: de keuken door de jaren (indien in Build Settings), anders meteen de outro.</summary>
         private static void ColonFinished()
         {
+            // Eerst de slotzin van de darm laten uitspreken (die start net ná dit event), dan zacht naar zwart.
+            var runner = new GameObject("[SceneFlow] einde darm").AddComponent<SceneFlowRunner>();
+            runner.StartCoroutine(FinishColon());
+        }
+
+        private static IEnumerator FinishColon()
+        {
+            yield return new WaitForSeconds(0.6f);
+            var dm = Oncologie.Dialogue.DialogueManager.Instance;
+            float t = 0f;
+            while (dm != null && dm.IsPlaying && t < 25f) { t += Time.deltaTime; yield return null; }
+            yield return Oncologie.IRL.ScreenFader.Instance.Fade(1f, 1.5f, Color.black);
+
             if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene)) LoadYears(PlayerChoice);
             else if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
             else ReturnToIrl();
+        }
+
+        /// <summary>Hulpje om vanuit deze statische klasse een coroutine te draaien.</summary>
+        private class SceneFlowRunner : MonoBehaviour { }
+
+        /// <summary>Startscherm met de hoofdstukken (eerste scène in Build Settings).</summary>
+        public const string MenuScene = "Start_Menu";
+
+        /// <summary>Terug naar het startmenu (demo-sneltoets). Doet niets als het menu niet in de build staat.</summary>
+        public static void LoadMenu()
+        {
+            if (!Application.CanStreamedLevelBeLoaded(MenuScene)) return;
+            Time.timeScale = 1f;
+            ResetSession();
+            _loading = false;
+            Load(MenuScene);
         }
 
         /// <summary>Vanuit de zwarte kamer terug naar de verjaardag, meteen bij de envelop.</summary>

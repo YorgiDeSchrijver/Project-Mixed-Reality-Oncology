@@ -262,7 +262,10 @@ namespace Oncologie.Core
             yield return new WaitForSeconds(0.6f);
             if (SceneFlow.SecondChance)
             {
-                // Geen tweede darmrit: meteen de jaren door, nu met de goede afloop
+                // Samen de test doen aan tafel, dan (zonder tweede darmrit) de jaren door met de goede afloop
+                yield return Seq("Test_Intro");
+                yield return TestKitActivity.Play(this, KitSpot(out var toPlayer), toPlayer);
+                yield return new WaitForSeconds(0.8f);
                 yield return ScreenFader.Instance.Fade(1f, 2f, new Color(1f, 0.95f, 0.85f));
                 SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
             }
@@ -312,7 +315,14 @@ namespace Oncologie.Core
             yield return new WaitForSeconds(good ? 0.5f : 2.5f); // in het slechte einde: eerst de stilte laten spreken
             yield return Seq(good ? "Einde_Goed" : "Einde_Slecht");
 
-            if (infoCard != null) infoCard.SetActive(true);
+            if (good)
+            {
+                // Het slotkaartje met de echte feiten (i.p.v. het infokaartje)
+                var cam = WorldUI.MainCamera();
+                if (cam != null) Oncologie.UI.EndCard.Show(cam.transform);
+                yield return new WaitForSeconds(6f);
+            }
+            else if (infoCard != null) infoCard.SetActive(true);
             if (rewindClock != null) rewindClock.SetClickable(true);
             if (rewindClockHighlight != null) rewindClockHighlight.Set(true);
             if (rewindClock != null) Oncologie.UI.LookHint.Show(rewindClock.transform, 0f, "klok");
@@ -346,6 +356,21 @@ namespace Oncologie.Core
             }
             SceneFlow.ResetSession();
             SceneFlow.ReloadIrl();
+        }
+
+        /// <summary>Plek op tafel voor de test: het stuk tafel tussen Luc en de speler.</summary>
+        private Vector3 KitSpot(out Vector3 towardPlayer)
+        {
+            var cam = WorldUI.MainCamera();
+            Vector3 player = cam != null ? cam.transform.position : new Vector3(0.1f, 1.6f, -1.55f);
+            var top = GameObject.Find("Table_Top");
+            Bounds b = top != null && top.GetComponent<Renderer>() != null ? top.GetComponent<Renderer>().bounds
+                                                                               : new Bounds(new Vector3(0.1f, 0.76f, -0.15f), new Vector3(1.4f, 0.02f, 0.9f));
+            Vector3 p = b.ClosestPoint(new Vector3(player.x, b.max.y, player.z));
+            p = Vector3.MoveTowards(p, new Vector3(b.center.x, b.max.y, b.center.z), 0.25f); // iets van de rand af
+            p.y = b.max.y + 0.001f;
+            towardPlayer = player - p;
+            return p;
         }
 
         // =====================================================================
