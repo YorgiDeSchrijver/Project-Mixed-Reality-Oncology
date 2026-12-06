@@ -290,6 +290,8 @@ namespace Oncologie.Core
             if (candles != null) candles.ExtinguishAll();
             if (luc != null) luc.gameObject.SetActive(good);
             if (infoCard != null) infoCard.SetActive(false);
+            // De klok staat in de scène standaard aan: pas klikbaar na het einde, anders kan je het einde overslaan.
+            if (rewindClock != null) rewindClock.SetClickable(false);
             SetDaylight(good);
             if (!good) EnableGreyGrade();
 
