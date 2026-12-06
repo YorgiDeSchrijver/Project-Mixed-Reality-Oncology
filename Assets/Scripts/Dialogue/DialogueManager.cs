@@ -162,9 +162,10 @@ namespace Oncologie.Dialogue
                 yield return new WaitForSeconds(line.pauseAfter);
             }
 
+            // Eerst vrijgeven: start een callback meteen een nieuwe reeks, dan mag die niet daarna op null gezet worden.
+            _currentDialogueRoutine = null;
             onSequenceFinished?.Invoke(seq.sequenceKey);
             onComplete?.Invoke();
-            _currentDialogueRoutine = null;
         }
 
         public static readonly Color LucColor = new Color(0.45f, 0.8f, 1.0f);

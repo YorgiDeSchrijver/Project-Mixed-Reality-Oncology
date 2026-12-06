@@ -169,7 +169,12 @@ namespace Oncologie.Core
             if (marcCard != null) marcCard.armed = true;
             t = 0;
             while (t < exploreTime && !_marcSeen) { t += Time.deltaTime; yield return null; }
-            if (_marcSeen) yield return Seq("Marc");
+            if (_marcSeen)
+            {
+                // Ontwapenen, anders speelt de envelop-lus hieronder "Marc" meteen een tweede keer af.
+                if (marcCard != null) marcCard.armed = false;
+                yield return Seq("Marc");
+            }
 
             // --- De envelop ---
             if (luc != null) luc.PlayGesture("Dismiss", 9.6f);       // "Ik voel mij kiplekker. Wat moet ik daarmee?"
