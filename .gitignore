@@ -81,3 +81,6 @@ user.keystore
 ehthumbs.db
 Thumbs.db
 desktop.ini
+# Local tooling (Unity MCP is pulled via the git URL in Packages/manifest.json)
+/Packages/com.coplaydev.unity-mcp/
+/ProjectSettings/Packages/com.unity.ai.assistant/
