@@ -123,15 +123,15 @@ namespace Oncologie.IRL
                 new Beat { month = 0.5f, action = () =>
                     {
                         // Een week later: Luc doet de test, aan tafel
-                        testGhost = Ghost(GoldFigure.Pose.Hold, new Vector3(-0.75f, 0f, -0.55f), new Vector3(0.1f, 0f, -0.15f), GoldFigure.Gold);
+                        testGhost = Ghost(GoldFigure.Pose.Hold, new Vector3(-0.95f, 0f, -0.4f), new Vector3(-0.1f, 0f, 0f), GoldFigure.Gold);
                         HoldProp(testGhost, PrimitiveType.Cube, new Vector3(0.22f, 0.11f, 0.01f));
                         StartCoroutine(Say("Een week later: Luc doet de test. Vijf minuten, gewoon thuis.", 4.5f));
                     } },
                 new Beat { month = 3f, action = () => { if (testGhost != null) StartCoroutine(FadeOutGhost(testGhost)); } },
                 new Beat { month = 11f, action = () =>
                     {
-                        // Een jaar later: Luc wordt opa, bij het raam
-                        opaGhost = Ghost(GoldFigure.Pose.Hold, new Vector3(-1.95f, 0f, 0.15f), new Vector3(0.1f, 0f, -0.9f), GoldFigure.Gold);
+                        // Een jaar later: Luc wordt opa, bij het raam boven de spoelbak
+                        opaGhost = Ghost(GoldFigure.Pose.Hold, new Vector3(-2.9f, 0f, 1.45f), new Vector3(-0.1f, 0f, -1.6f), GoldFigure.Gold);
                         HoldProp(opaGhost, PrimitiveType.Capsule, new Vector3(0.13f, 0.15f, 0.13f), true);
                         StartCoroutine(Say("Een jaar later wordt Luc opa.", 4f));
                     } },
@@ -177,8 +177,8 @@ namespace Oncologie.IRL
                 new Beat { month = 2f, action = () => StartCoroutine(Say("Luc voelt niets. De maanden gaan voorbij.", 4f)) },
                 new Beat { month = 18f, action = () =>
                     {
-                        // Anderhalf jaar later: krom van de pijn bij het aanrecht
-                        painGhost = Ghost(GoldFigure.Pose.Hold, new Vector3(-0.9f, 0f, 0.95f), new Vector3(0.1f, 0f, -1.2f), Cold);
+                        // Anderhalf jaar later: krom van de pijn bij het fornuis
+                        painGhost = Ghost(GoldFigure.Pose.Hold, new Vector3(-3.45f, 0f, 0.65f), new Vector3(-0.1f, 0f, -1.6f), Cold);
                         StartHeart(1.1f, painGhost.transform);
                         drone = _sound.Loop(Synth.Sound.Drone, 0.35f, 4f);
                         _sound.FadeOut(pad, 4f);
@@ -329,11 +329,13 @@ namespace Oncologie.IRL
 
         private void BuildCalendar()
         {
-            // Aan de linkermuur, naast de klok en de rouwkaartjes
-            Vector3 pos = new Vector3(-2.49f, 1.48f, -1.72f);
-            if (flow.rewindClock != null) pos = flow.rewindClock.transform.position + new Vector3(0.015f, -0.38f, -0.5f);
+            // Aan dezelfde muur als de klok, links ervan (vanuit de kamer gezien), iets lager
+            Vector3 n = ClockNormal();
+            Vector3 left = Vector3.Cross(Vector3.up, n).normalized; // = links voor iemand die naar de muur kijkt
+            Vector3 pos = new Vector3(-0.5f, 1.47f, 2.485f);
+            if (flow.rewindClock != null) pos = flow.rewindClock.transform.position + n * 0.015f + Vector3.down * 0.38f + left * 0.5f;
             var c = WorldUI.CreateCanvas("Kalender", null, new Vector2(300, 380), 0.001f);
-            c.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, 270f, 0f));
+            c.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(-n));
             _calendar = c.transform;
             WorldUI.AddPanel(c.transform, new Color(0.97f, 0.96f, 0.93f), Vector2.zero, Vector2.one);
             WorldUI.AddPanel(c.transform, new Color(0.78f, 0.16f, 0.14f), new Vector2(0f, 0.72f), Vector2.one);
@@ -359,11 +361,12 @@ namespace Oncologie.IRL
         {
             if (flow.rewindClock == null) return;
             var r = flow.rewindClock.GetComponentInChildren<Renderer>();
+            _clockNormal = ClockNormal();
             Vector3 center = r != null ? r.bounds.center : flow.rewindClock.transform.position;
-            center.x = (r != null ? r.bounds.max.x : center.x) + 0.006f; // net voor de wijzerplaat (die naar +X kijkt)
+            if (r != null) center += _clockNormal * (Vector3.Dot(r.bounds.extents, Abs(_clockNormal)) + 0.006f); // net voor de wijzerplaat
             var mat = WorldUI.Unlit(new Color(0.08f, 0.08f, 0.08f), false);
             _hourHand = MakeHand(center, 0.09f, 0.012f, mat);
-            _minuteHand = MakeHand(center + Vector3.right * 0.003f, 0.13f, 0.008f, mat);
+            _minuteHand = MakeHand(center + _clockNormal * 0.003f, 0.13f, 0.008f, mat);
             SetHand(_hourHand, 0f);
             SetHand(_minuteHand, 0f);
         }
@@ -381,10 +384,17 @@ namespace Oncologie.IRL
             return pivot;
         }
 
-        private static void SetHand(Transform pivot, float degrees)
+        private Vector3 _clockNormal = Vector3.back;
+
+        /// <summary>Richting waarin de wijzerplaat kijkt: de klok is een cilinder, dus zijn lokale "up" (IRLKitchenBuilder).</summary>
+        private Vector3 ClockNormal() => flow != null && flow.rewindClock != null ? flow.rewindClock.transform.up : Vector3.back;
+
+        private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        private void SetHand(Transform pivot, float degrees)
         {
-            // wijzerplaat kijkt naar +X: draai rond de X-as
-            pivot.rotation = Quaternion.LookRotation(Vector3.left) * Quaternion.Euler(0f, 0f, -degrees);
+            // draai rond de as loodrecht op de wijzerplaat
+            pivot.rotation = Quaternion.LookRotation(-_clockNormal) * Quaternion.Euler(0f, 0f, -degrees);
         }
 
         // =====================================================================

@@ -1,0 +1,312 @@
+[
+  {
+    "file": "Prop_Hond_Jong.fbx",
+    "preview": "Previews/Prop_Hond_Jong.png",
+    "width_cm": 30.8,
+    "height_cm": 72.9,
+    "depth_cm": 112.9,
+    "tris": 2228,
+    "tri_limit": 8000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Armature_Hond",
+      "Hond_Jong_Mesh"
+    ],
+    "animations": [
+      "Slapen",
+      "KopOp",
+      "Opstaan",
+      "Staan_Kwispel",
+      "Aai",
+      "Liggen_Moe"
+    ],
+    "notes": "Rigged young/middle-aged golden-brown Labrador-mix with 6 NLA animation takes (Slapen, KopOp, Opstaan, Staan_Kwispel, Aai, Liggen_Moe). Same rig & pivot as Prop_Hond_Oud."
+  },
+  {
+    "file": "Prop_Hond_Oud.fbx",
+    "preview": "Previews/Prop_Hond_Oud.png",
+    "width_cm": 30.8,
+    "height_cm": 72.9,
+    "depth_cm": 113.0,
+    "tris": 2228,
+    "tri_limit": 8000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Armature_Hond",
+      "Hond_Oud_Mesh"
+    ],
+    "animations": [
+      "Slapen",
+      "KopOp",
+      "Opstaan",
+      "Staan_Kwispel",
+      "Aai",
+      "Liggen_Moe"
+    ],
+    "notes": "Rigged older Labrador-mix (grey muzzle, grey eyebrows, slightly leaner) with 6 NLA animation takes (Slapen, KopOp, Opstaan, Staan_Kwispel, Aai, Liggen_Moe). Same rig & pivot as Prop_Hond_Jong."
+  },
+  {
+    "file": "Prop_Hondenmand.fbx",
+    "preview": "Previews/Prop_Hondenmand.png",
+    "width_cm": 96.2,
+    "height_cm": 21.9,
+    "depth_cm": 69.9,
+    "tris": 1068,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Hondenmand"
+    ],
+    "notes": "Cozy oval olive-fabric dog bed with dipped front entry (-Y) and plush terracotta cushion (~90x23x65 cm), sized for the sleeping Labrador."
+  },
+  {
+    "file": "Prop_Hondenkommen.fbx",
+    "preview": "Previews/Prop_Hondenkommen.png",
+    "width_cm": 45.0,
+    "height_cm": 8.9,
+    "depth_cm": 25.0,
+    "tris": 992,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Hondenkommen_Basis",
+      "Water",
+      "Voer"
+    ],
+    "notes": "Dog water and food bowls on a dark grey mat. Includes separate 'Water' and 'Voer' sub-objects so Unity can toggle/fill them."
+  },
+  {
+    "file": "Prop_Hondenspeeltje.fbx",
+    "preview": "Previews/Prop_Hondenspeeltje.png",
+    "width_cm": 26.8,
+    "height_cm": 4.9,
+    "depth_cm": 6.6,
+    "tris": 764,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Hondenspeeltje"
+    ],
+    "notes": "Braided cotton tug-of-war dog rope toy with two chunky knots and tassel ends (~26 cm), easy to grab/throw in VR."
+  },
+  {
+    "file": "Prop_Traphekje.fbx",
+    "preview": "Previews/Prop_Traphekje.png",
+    "width_cm": 101.8,
+    "height_cm": 75.0,
+    "depth_cm": 3.6,
+    "tris": 1024,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Traphekje_Frame",
+      "Deurtje"
+    ],
+    "notes": "White dog gate (100x75 cm) with vertical spindles. 'Deurtje' is a separate sub-object with its pivot on the left hinge edge (-0.26, 0, 0) for opening/closing."
+  },
+  {
+    "file": "Prop_Zitbank.fbx",
+    "preview": "Previews/Prop_Zitbank.png",
+    "width_cm": 180.0,
+    "height_cm": 85.0,
+    "depth_cm": 46.0,
+    "tris": 1076,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Zitbank"
+    ],
+    "notes": "Oak bench (180x85x46 cm) with tidy slatted backrest, sage seat pad, and 2 throw cushions (mustard & terracotta). Clean from both sides."
+  },
+  {
+    "file": "Prop_Zetel.fbx",
+    "preview": "Previews/Prop_Zetel.png",
+    "width_cm": 210.0,
+    "height_cm": 86.0,
+    "depth_cm": 90.1,
+    "tris": 1228,
+    "tri_limit": 6000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Zetel"
+    ],
+    "notes": "3-seater sage-green sofa (~210x86x90 cm) with walnut feet, tidy paneled rear backrest (+Y), 2 throw pillows (mustard/terracotta), and draped plaid blanket."
+  },
+  {
+    "file": "Prop_Trap.fbx",
+    "preview": "Previews/Prop_Trap.png",
+    "width_cm": 309.4,
+    "height_cm": 366.5,
+    "depth_cm": 90.0,
+    "tris": 1088,
+    "tri_limit": 6000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Trap"
+    ],
+    "notes": "Straight wooden staircase (90 cm wide, 14 steps, 2.60 m rise) climbing toward +X with handrail on open -Y side."
+  },
+  {
+    "file": "Prop_TVMeubel.fbx",
+    "preview": "Previews/Prop_TVMeubel.png",
+    "width_cm": 160.0,
+    "height_cm": 122.0,
+    "depth_cm": 42.2,
+    "tris": 1040,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_TVMeubel"
+    ],
+    "notes": "Low oak TV console (160x50x40 cm) with matte-black flat-screen TV (no logo), small potted plant, and stylized framed landscape art."
+  },
+  {
+    "file": "Prop_Salontafel.fbx",
+    "preview": "Previews/Prop_Salontafel.png",
+    "width_cm": 110.0,
+    "height_cm": 54.6,
+    "depth_cm": 60.0,
+    "tris": 676,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Salontafel"
+    ],
+    "notes": "Oak coffee table (110x45x60 cm) with lower shelf, stack of 3 colorful magazines, and ceramic coffee mug on a cork coaster."
+  },
+  {
+    "file": "Prop_Boekenkast.fbx",
+    "preview": "Previews/Prop_Boekenkast.png",
+    "width_cm": 90.0,
+    "height_cm": 190.0,
+    "depth_cm": 35.7,
+    "tris": 3308,
+    "tri_limit": 6000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Boekenkast"
+    ],
+    "notes": "Tall open oak bookcase (90x190x35 cm) filled with colorful books, storage basket, vase, plant, and Luc's red-and-white football scarf draped over shelf 3."
+  },
+  {
+    "file": "Prop_Staanlamp.fbx",
+    "preview": "Previews/Prop_Staanlamp.png",
+    "width_cm": 40.0,
+    "height_cm": 160.0,
+    "depth_cm": 40.0,
+    "tris": 468,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Staanlamp"
+    ],
+    "notes": "Standing reading floor lamp (40x160 cm) with dark base/stem, brass accent, and warm mustard fabric drum shade."
+  },
+  {
+    "file": "Prop_Vloerkleed.fbx",
+    "preview": "Previews/Prop_Vloerkleed.png",
+    "width_cm": 200.0,
+    "height_cm": 1.4,
+    "depth_cm": 140.0,
+    "tris": 92,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Vloerkleed"
+    ],
+    "notes": "Ultra low-poly rectangular area rug (200x140 cm) with warm terracotta, sage, mustard, and cream woven borders."
+  },
+  {
+    "file": "Prop_Fauteuil.fbx",
+    "preview": "Previews/Prop_Fauteuil.png",
+    "width_cm": 86.0,
+    "height_cm": 100.7,
+    "depth_cm": 86.1,
+    "tris": 912,
+    "tri_limit": 6000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fauteuil"
+    ],
+    "notes": "Luc's own worn brown leather armchair (~86x100x86 cm) with rolled armrests, winged high backrest, warm worn-leather seat patina, and small sage cushion."
+  },
+  {
+    "file": "Prop_Barkruk.fbx",
+    "preview": "Previews/Prop_Barkruk.png",
+    "width_cm": 37.4,
+    "height_cm": 75.1,
+    "depth_cm": 38.0,
+    "tris": 448,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Barkruk"
+    ],
+    "notes": "Wooden bar stool (40x75x40 cm) with round oak seat, 4 splayed legs, and matte charcoal footrest bars (instance x3 at kitchen island)."
+  },
+  {
+    "file": "Prop_Fruitmand_Eiland.fbx",
+    "preview": "Previews/Prop_Fruitmand_Eiland.png",
+    "width_cm": 41.5,
+    "height_cm": 11.8,
+    "depth_cm": 24.0,
+    "tris": 632,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fruitmand_Eiland"
+    ],
+    "notes": "Oak cutting board with rustic artisan bread loaf, 2 freshly cut slices, and wooden-handled bread knife for the kitchen island."
+  }
+]

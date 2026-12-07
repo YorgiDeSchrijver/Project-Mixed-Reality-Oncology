@@ -27,8 +27,19 @@ public static class IRLKitchenBuilder
     private const string ResDir = "Assets/Resources/IRL";
     private const string RootName = "IRL_Kitchen_Set";
 
-    // Binnenmaten van de kamer (m)
-    private const float X0 = -2.5f, X1 = 2.5f, Z0 = -2.0f, Z1 = 2.2f, H = 2.6f, T = 0.12f;
+    // Binnenmaten van de open leefkeuken (m), zie docs/open_plan_sketch.svg: links de keuken, midden de eethoek,
+    // rechts achter de grens (zitbank + hekje + zetel) de woonkamer. Achtermuur = +Z.
+    private const float X0 = -4.5f, X1 = 4.0f, Z0 = -2.5f, Z1 = 2.5f, H = 2.6f, T = 0.12f;
+    /// <summary>Grens tussen eethoek en woonkamer: de speler blijft links hiervan (onzichtbare muur).</summary>
+    public const float BoundaryX = 1.6f;
+    /// <summary>Koelkast tegen de linkermuur, voorkant naar +X (midden in z).</summary>
+    private const float FridgeZ = -1.0f;
+    /// <summary>Luc staat aan het hoofd van de tafel, met de rug naar de grens, en kijkt naar -X.</summary>
+    private const float LucX = 1.1f;
+    /// <summary>Middelpunt van de eettafel (vroeger (0.1, 0, -0.15)).</summary>
+    private static readonly Vector3 TableC = new Vector3(-0.1f, 0f, 0f);
+    /// <summary>Panoramische tuin-skybox: zo gedraaid dat je de tuin door het raam boven de spoelbak (+Z) ziet.</summary>
+    private const float SkyRotation = 90f;
 
     private static Mesh _container;
     private static int _meshCount;
@@ -259,134 +270,198 @@ public static class IRLKitchenBuilder
     private static void BuildRoom(Transform p)
     {
         var plaster = M["M_WallPlaster"]; var trim = M["M_RoomTrim"];
-        float cz = (Z0 + Z1) * 0.5f, dz = Z1 - Z0, dx = X1 - X0;
+        float cz = (Z0 + Z1) * 0.5f, cx = (X0 + X1) * 0.5f, dz = Z1 - Z0, dx = X1 - X0;
 
-        Box("Floor", p, new Vector3(0, -0.05f, cz), new Vector3(dx + 2 * T, 0.1f, dz + 2 * T), M["M_FloorTile"], FaceUV.Tiled(1.8f));
-        Box("Ceiling", p, new Vector3(0, H + 0.05f, cz), new Vector3(dx + 2 * T, 0.1f, dz + 2 * T), M["M_Ceiling"], FaceUV.Tiled(2f));
-        Box("Wall_Back", p, new Vector3(0, H / 2, Z1 + T / 2), new Vector3(dx + 2 * T, H, T), plaster, FaceUV.Tiled(2.4f));
-        Box("Wall_Front", p, new Vector3(0, H / 2, Z0 - T / 2), new Vector3(dx + 2 * T, H, T), plaster, FaceUV.Tiled(2.4f));
+        Box("Floor", p, new Vector3(cx, -0.05f, cz), new Vector3(dx + 2 * T, 0.1f, dz + 2 * T), M["M_FloorTile"], FaceUV.Tiled(1.8f));
+        Box("Ceiling", p, new Vector3(cx, H + 0.05f, cz), new Vector3(dx + 2 * T, 0.1f, dz + 2 * T), M["M_Ceiling"], FaceUV.Tiled(2f));
+        Box("Wall_Left", p, new Vector3(X0 - T / 2, H / 2, cz), new Vector3(T, H, dz), plaster, FaceUV.Tiled(2.4f));
+        Box("Wall_Right", p, new Vector3(X1 + T / 2, H / 2, cz), new Vector3(T, H, dz), plaster, FaceUV.Tiled(2.4f));
 
-        // Linkermuur met raam (z -0.45..0.95, y 0.95..2.15)
-        float wz0 = -0.45f, wz1 = 0.95f, wy0 = 0.95f, wy1 = 2.15f, lx = X0 - T / 2;
-        Box("Wall_Left_Low", p, new Vector3(lx, wy0 / 2, cz), new Vector3(T, wy0, dz), plaster, FaceUV.Tiled(2.4f));
-        Box("Wall_Left_High", p, new Vector3(lx, (wy1 + H) / 2, cz), new Vector3(T, H - wy1, dz), plaster, FaceUV.Tiled(2.4f));
-        Box("Wall_Left_A", p, new Vector3(lx, (wy0 + wy1) / 2, (Z0 + wz0) / 2), new Vector3(T, wy1 - wy0, wz0 - Z0), plaster, FaceUV.Tiled(2.4f));
-        Box("Wall_Left_B", p, new Vector3(lx, (wy0 + wy1) / 2, (wz1 + Z1) / 2), new Vector3(T, wy1 - wy0, Z1 - wz1), plaster, FaceUV.Tiled(2.4f));
-        // Raamkader + vensterbank + glas
+        // Achtermuur: raam boven de spoelbak (x -3.6..-2.2, vanaf het werkblad)
+        const float kwx0 = -3.6f, kwx1 = -2.2f, kwy0 = 0.95f, kwy1 = 2.15f;
+        WallX("Wall_Back", p, Z1 + T / 2, (kwx0, kwx1, kwy0, kwy1));
+        WindowZ("Window_Kitchen", p, kwx0, kwx1, kwy0, kwy1, Z1, -1f, false);
+
+        // Voormuur: achterdeur (keuken) en tuinraam (woonkamer)
+        const float dx0 = -2.8f, dx1 = -2.0f, dh = 2.1f, gwx0 = 2.3f, gwx1 = 3.6f, gwy0 = 0.6f, gwy1 = 2.15f;
+        WallX("Wall_Front", p, Z0 - T / 2, (dx0, dx1, 0f, dh), (gwx0, gwx1, gwy0, gwy1));
+        WindowZ("Window_Garden", p, gwx0, gwx1, gwy0, gwy1, Z0, 1f, true);
+
         var wf = FaceUV.Atlas(R_WHITE);
-        Box("Window_Sill", p, new Vector3(X0 + 0.07f, wy0 - 0.02f, (wz0 + wz1) / 2), new Vector3(0.26f, 0.04f, wz1 - wz0 + 0.12f), trim, wf);
-        Box("Window_Top", p, new Vector3(X0 - 0.02f, wy1 - 0.03f, (wz0 + wz1) / 2), new Vector3(0.08f, 0.06f, wz1 - wz0), trim, wf);
-        Box("Window_SideA", p, new Vector3(X0 - 0.02f, (wy0 + wy1) / 2, wz0 + 0.03f), new Vector3(0.08f, wy1 - wy0, 0.06f), trim, wf);
-        Box("Window_SideB", p, new Vector3(X0 - 0.02f, (wy0 + wy1) / 2, wz1 - 0.03f), new Vector3(0.08f, wy1 - wy0, 0.06f), trim, wf);
-        Box("Window_Mullion", p, new Vector3(X0 - 0.02f, (wy0 + wy1) / 2, (wz0 + wz1) / 2), new Vector3(0.06f, wy1 - wy0, 0.05f), trim, wf);
-        Box("Window_Transom", p, new Vector3(X0 - 0.02f, 1.75f, (wz0 + wz1) / 2), new Vector3(0.06f, 0.05f, wz1 - wz0), trim, wf);
-        var glass = QuadObj("Window_Glass", p, new Vector3(X0 - 0.03f, (wy0 + wy1) / 2, (wz0 + wz1) / 2), new Vector3(0, -90, 0), wz1 - wz0, wy1 - wy0, M["M_Glass"], FaceUV.Tiled(1f), false);
-        glass.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        Box("Door", p, new Vector3((dx0 + dx1) / 2, dh / 2, Z0 - 0.04f), new Vector3(dx1 - dx0 - 0.01f, dh - 0.01f, 0.04f), trim, wf);
+        Box("Door_FrameA", p, new Vector3(dx0 - 0.03f, dh / 2, Z0 + 0.01f), new Vector3(0.06f, dh, 0.03f), trim, wf);
+        Box("Door_FrameB", p, new Vector3(dx1 + 0.03f, dh / 2, Z0 + 0.01f), new Vector3(0.06f, dh, 0.03f), trim, wf);
+        Box("Door_FrameTop", p, new Vector3((dx0 + dx1) / 2, dh + 0.03f, Z0 + 0.01f), new Vector3(dx1 - dx0 + 0.12f, 0.06f, 0.03f), trim, wf);
+        Cyl("Door_Handle", p, new Vector3(dx1 - 0.1f, 1.02f, Z0 + 0.02f), 0.012f, 0.012f, 0.1f, M["M_KitchenSteel"], S_STEEL, S_STEEL, 10, new Vector3(90, 0, 0));
 
-        // Rechtermuur met deur (z -1.75..-0.85, h 2.1)
-        float dz0 = -1.75f, dz1 = -0.85f, dh = 2.1f, rx = X1 + T / 2;
-        Box("Wall_Right_A", p, new Vector3(rx, H / 2, (Z0 + dz0) / 2), new Vector3(T, H, dz0 - Z0), plaster, FaceUV.Tiled(2.4f));
-        Box("Wall_Right_B", p, new Vector3(rx, H / 2, (dz1 + Z1) / 2), new Vector3(T, H, Z1 - dz1), plaster, FaceUV.Tiled(2.4f));
-        Box("Wall_Right_Top", p, new Vector3(rx, (dh + H) / 2, (dz0 + dz1) / 2), new Vector3(T, H - dh, dz1 - dz0), plaster, FaceUV.Tiled(2.4f));
-        Box("Door", p, new Vector3(X1 + 0.04f, dh / 2, (dz0 + dz1) / 2), new Vector3(0.04f, dh - 0.01f, dz1 - dz0 - 0.01f), trim, wf);
-        Box("Door_FrameA", p, new Vector3(X1 - 0.01f, dh / 2, dz0 - 0.03f), new Vector3(0.03f, dh, 0.06f), trim, wf);
-        Box("Door_FrameB", p, new Vector3(X1 - 0.01f, dh / 2, dz1 + 0.03f), new Vector3(0.03f, dh, 0.06f), trim, wf);
-        Box("Door_FrameTop", p, new Vector3(X1 - 0.01f, dh + 0.03f, (dz0 + dz1) / 2), new Vector3(0.03f, 0.06f, dz1 - dz0 + 0.12f), trim, wf);
-        Cyl("Door_Handle", p, new Vector3(X1 - 0.02f, 1.02f, dz1 - 0.1f), 0.012f, 0.012f, 0.1f, M["M_KitchenSteel"], S_STEEL, S_STEEL, 10, new Vector3(0, 0, 90));
-
-        // Plinten
+        // Plinten en plafondlijst (achter het keukenblok niet nodig)
         var bb = FaceUV.Atlas(R_WHITE);
-        Box("Baseboard_Front", p, new Vector3(0, 0.04f, Z0 + 0.008f), new Vector3(dx, 0.08f, 0.016f), trim, bb);
-        Box("Baseboard_Left", p, new Vector3(X0 + 0.008f, 0.04f, cz), new Vector3(0.016f, 0.08f, dz), trim, bb);
-        Box("Baseboard_RightA", p, new Vector3(X1 - 0.008f, 0.04f, (Z0 + dz0) / 2), new Vector3(0.016f, 0.08f, dz0 - Z0), trim, bb);
-        Box("Baseboard_RightB", p, new Vector3(X1 - 0.008f, 0.04f, (dz1 + Z1) / 2), new Vector3(0.016f, 0.08f, Z1 - dz1), trim, bb);
-        // Plafondlijst
-        Box("Cornice_Front", p, new Vector3(0, H - 0.03f, Z0 + 0.02f), new Vector3(dx, 0.06f, 0.04f), trim, bb);
+        Box("Baseboard_FrontA", p, new Vector3((X0 + dx0) / 2, 0.04f, Z0 + 0.008f), new Vector3(dx0 - X0, 0.08f, 0.016f), trim, bb);
+        Box("Baseboard_FrontB", p, new Vector3((dx1 + X1) / 2, 0.04f, Z0 + 0.008f), new Vector3(X1 - dx1, 0.08f, 0.016f), trim, bb);
+        Box("Baseboard_Back", p, new Vector3((-1.2f + X1) / 2, 0.04f, Z1 - 0.008f), new Vector3(X1 + 1.2f, 0.08f, 0.016f), trim, bb);
+        Box("Baseboard_Left", p, new Vector3(X0 + 0.008f, 0.04f, (Z0 + -1.77f) / 2), new Vector3(0.016f, 0.08f, -1.77f - Z0), trim, bb);
+        Box("Baseboard_Right", p, new Vector3(X1 - 0.008f, 0.04f, cz), new Vector3(0.016f, 0.08f, dz), trim, bb);
+        Box("Cornice_Front", p, new Vector3(cx, H - 0.03f, Z0 + 0.02f), new Vector3(dx, 0.06f, 0.04f), trim, bb);
+        Box("Cornice_Back", p, new Vector3(cx, H - 0.03f, Z1 - 0.02f), new Vector3(dx, 0.06f, 0.04f), trim, bb);
         Box("Cornice_Left", p, new Vector3(X0 + 0.02f, H - 0.03f, cz), new Vector3(0.04f, 0.06f, dz), trim, bb);
         Box("Cornice_Right", p, new Vector3(X1 - 0.02f, H - 0.03f, cz), new Vector3(0.04f, 0.06f, dz), trim, bb);
+
+        // De grens met de woonkamer: zitbank, hekje en zetel zijn props (KitchenPropsDresser) zonder colliders.
+        // Deze onzichtbare muur houdt de speler (desktop én VR-locomotie) in keuken + eethoek.
+        var wall = Obj("Grens_Woonkamer", p, new Vector3(BoundaryX - 0.05f, 0.5f, cz));
+        var wc = wall.AddComponent<BoxCollider>();
+        wc.size = new Vector3(0.1f, 1.0f, dz); // laag: een klik-straal naar de hond mag erover
+    }
+
+    /// <summary>Muur evenwijdig aan X op diepte <paramref name="z"/>, over de volle breedte, met rechthoekige openingen.</summary>
+    private static void WallX(string n, Transform p, float z, params (float x0, float x1, float y0, float y1)[] holes)
+    {
+        var plaster = M["M_WallPlaster"];
+        float a = X0 - T;
+        int i = 0;
+        foreach (var h in holes.OrderBy(o => o.x0))
+        {
+            if (h.x0 > a) Box($"{n}_{i++}", p, new Vector3((a + h.x0) / 2, H / 2, z), new Vector3(h.x0 - a, H, T), plaster, FaceUV.Tiled(2.4f));
+            float w = h.x1 - h.x0, mx = (h.x0 + h.x1) / 2;
+            if (h.y0 > 0f) Box($"{n}_{i++}", p, new Vector3(mx, h.y0 / 2, z), new Vector3(w, h.y0, T), plaster, FaceUV.Tiled(2.4f));
+            Box($"{n}_{i++}", p, new Vector3(mx, (h.y1 + H) / 2, z), new Vector3(w, H - h.y1, T), plaster, FaceUV.Tiled(2.4f));
+            a = h.x1;
+        }
+        Box($"{n}_{i}", p, new Vector3((a + X1 + T) / 2, H / 2, z), new Vector3(X1 + T - a, H, T), plaster, FaceUV.Tiled(2.4f));
+    }
+
+    /// <summary>Raamkader + glas in een muur evenwijdig aan X. <paramref name="inward"/>: richting van de kamer (+1 / -1 in z).</summary>
+    private static void WindowZ(string n, Transform p, float x0, float x1, float y0, float y1, float zWall, float inward, bool sill)
+    {
+        var trim = M["M_RoomTrim"]; var wf = FaceUV.Atlas(R_WHITE);
+        float mx = (x0 + x1) / 2, my = (y0 + y1) / 2, w = x1 - x0, zf = zWall - inward * 0.02f;
+        if (sill) Box(n + "_Sill", p, new Vector3(mx, y0 - 0.02f, zWall + inward * 0.07f), new Vector3(w + 0.12f, 0.04f, 0.26f), trim, wf);
+        Box(n + "_Top", p, new Vector3(mx, y1 - 0.03f, zf), new Vector3(w, 0.06f, 0.08f), trim, wf);
+        Box(n + "_Bottom", p, new Vector3(mx, y0 + 0.03f, zf), new Vector3(w, 0.06f, 0.08f), trim, wf);
+        Box(n + "_SideA", p, new Vector3(x0 + 0.03f, my, zf), new Vector3(0.06f, y1 - y0, 0.08f), trim, wf);
+        Box(n + "_SideB", p, new Vector3(x1 - 0.03f, my, zf), new Vector3(0.06f, y1 - y0, 0.08f), trim, wf);
+        Box(n + "_Mullion", p, new Vector3(mx, my, zf), new Vector3(0.05f, y1 - y0, 0.06f), trim, wf);
+        Box(n + "_Transom", p, new Vector3(mx, y1 - 0.4f, zf), new Vector3(w, 0.05f, 0.06f), trim, wf);
+        var glass = QuadObj(n + "_Glass", p, new Vector3(mx, my, zWall - inward * 0.03f), new Vector3(0, inward > 0 ? 180 : 0, 0), w, y1 - y0, M["M_Glass"], FaceUV.Tiled(1f));
+        glass.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
     }
 
     // =====================================================================
-    // KEUKENBLOK (achterwand)
+    // KEUKEN: aanrecht onder het raam, kookplaat + koelkast langs de linkermuur, kookeiland
     // =====================================================================
+
+    /// <summary>
+    /// Een keukenblok wordt in een eigen assenstelsel ("frame") gebouwd: lokale x loopt langs de muur, de muur ligt op
+    /// lokale z = 0 en de kamer op -z (fronten op z = -0.6). Zo dient dezelfde code voor de achtermuur en de linkermuur.
+    /// </summary>
+    private const float RunFront = -0.6f;
+
+    private static Transform Frame(string n, Transform p, Vector3 pos, float yaw) => Obj(n, p, pos, new Vector3(0, yaw, 0)).transform;
+
+    /// <summary>Frame tegen de achtermuur (lokaal = wereld, met z verschoven).</summary>
+    private static Transform BackFrame(Transform p) => Frame("Frame_Achtermuur", p, new Vector3(0, 0, Z1), 0);
+    /// <summary>Frame tegen de linkermuur: lokale x = wereld z, lokale -z = wereld +X.</summary>
+    private static Transform LeftFrame(Transform p) => Frame("Frame_Linkermuur", p, new Vector3(X0, 0, 0), -90);
+    /// <summary>Frame van de koelkast (linkermuur, rond FridgeZ): lokaal (0, y, -0.65) is het midden van de koelkastdeur.</summary>
+    private static Transform FridgeFrame(Transform p) => Frame("Frame_Koelkast", p, new Vector3(X0, 0, FridgeZ), -90);
 
     private static void BuildKitchenRun(Transform p)
     {
         var oak = M["M_KitchenOak"]; var trim = M["M_RoomTrim"]; var steel = M["M_KitchenSteel"]; var app = M["M_KitchenAppliance"];
-        float runX0 = X0, runX1 = 1.3f, front = 1.6f;
-        float runCx = (runX0 + runX1) / 2, runW = runX1 - runX0;
 
-        Box("Base_Carcass", p, new Vector3(runCx, 0.49f, 1.91f), new Vector3(runW, 0.78f, 0.58f), trim, FaceUV.Atlas(R_WHITE));
-        Box("Base_Plinth", p, new Vector3(runCx, 0.05f, 1.93f), new Vector3(runW, 0.1f, 0.54f), trim, FaceUV.Atlas(R_BLACK));
-        Box("Worktop", p, new Vector3(runCx - 0.02f, 0.9f, 1.885f), new Vector3(runW + 0.04f, 0.04f, 0.63f), M["M_Worktop"], FaceUV.Tiled(1.2f));
-
-        // Fronten
-        void Door(string n, float x0, float x1, float y0, float y1, bool handleTop = true)
+        void BaseRun(Transform f, string n, float a, float b)
         {
-            Box(n, p, new Vector3((x0 + x1) / 2, (y0 + y1) / 2, front + 0.01f), new Vector3(x1 - x0 - 0.004f, y1 - y0 - 0.004f, 0.02f), oak, FaceUV.Tiled(0.9f));
-            float hy = handleTop ? y1 - 0.06f : (y0 + y1) / 2;
-            Box(n + "_Handle", p, new Vector3((x0 + x1) / 2, hy, front - 0.012f), new Vector3(Mathf.Min(0.16f, (x1 - x0) * 0.5f), 0.012f, 0.02f), steel, FaceUV.Atlas(S_STEEL));
+            float c = (a + b) / 2, w = b - a;
+            Box(n + "_Carcass", f, new Vector3(c, 0.49f, -0.29f), new Vector3(w, 0.78f, 0.58f), trim, FaceUV.Atlas(R_WHITE));
+            Box(n + "_Plinth", f, new Vector3(c, 0.05f, -0.27f), new Vector3(w, 0.1f, 0.54f), trim, FaceUV.Atlas(R_BLACK));
+            Box(n + "_Worktop", f, new Vector3(c, 0.9f, -0.315f), new Vector3(w, 0.04f, 0.63f), M["M_Worktop"], FaceUV.Tiled(1.2f));
         }
-        Door("Door_Sink_L", -2.5f, -1.9f, 0.11f, 0.87f);
-        Door("Door_Sink_R", -1.9f, -1.3f, 0.11f, 0.87f);
-        Door("Drawer_1", -1.3f, -0.9f, 0.62f, 0.87f, false);
-        Door("Drawer_2", -1.3f, -0.9f, 0.37f, 0.62f, false);
-        Door("Drawer_3", -1.3f, -0.9f, 0.11f, 0.37f, false);
-        Door("Drawer_Oven", -0.9f, -0.3f, 0.11f, 0.2f, false);
-        Door("Door_Mid_L", -0.3f, 0.15f, 0.11f, 0.87f);
-        Door("Door_Mid_R", 0.15f, 0.6f, 0.11f, 0.87f);
-        Door("Door_Dishwasher", 0.6f, 1.3f, 0.11f, 0.87f);
-
-        // Oven + kookplaat + dampkap
-        Box("Oven", p, new Vector3(-0.6f, 0.535f, front + 0.01f), new Vector3(0.594f, 0.66f, 0.02f), app, Front(A_OVEN, A_BLACK));
-        Box("Oven_Handle", p, new Vector3(-0.6f, 0.78f, front - 0.02f), new Vector3(0.46f, 0.015f, 0.02f), steel, FaceUV.Atlas(S_STEEL));
-        Box("Hob", p, new Vector3(-0.6f, 0.924f, 1.9f), new Vector3(0.58f, 0.008f, 0.5f), app, Faces(A_BLACK, A_BLACK, A_HOB, A_BLACK, A_BLACK, A_BLACK));
-        Box("Hood_Canopy", p, new Vector3(-0.6f, 1.62f, 1.95f), new Vector3(0.6f, 0.1f, 0.5f), steel, Faces(S_STEEL, S_STEEL, S_STEEL, S_FILTER, S_STEEL, S_STEEL));
-        Box("Hood_Chimney", p, new Vector3(-0.6f, 2.135f, 2.08f), new Vector3(0.3f, 0.93f, 0.24f), steel, FaceUV.Atlas(S_STEEL));
-
-        // Spoelbak + kraan
-        Box("Sink_Rim", p, new Vector3(-1.9f, 0.926f, 1.88f), new Vector3(0.62f, 0.012f, 0.46f), steel, Faces(S_STEEL, S_STEEL, S_STEEL, S_STEEL, S_STEEL, S_STEEL));
-        Box("Sink_Basin", p, new Vector3(-1.9f, 0.9335f, 1.88f), new Vector3(0.5f, 0.002f, 0.36f), steel, Faces(S_DARK, S_DARK, S_DRAIN, S_DARK, S_DARK, S_DARK));
-        Cyl("Tap_Post", p, new Vector3(-1.9f, 0.932f, 2.1f), 0.016f, 0.014f, 0.32f, steel, S_STEEL, S_STEEL, 12);
-        Box("Tap_Spout", p, new Vector3(-1.9f, 1.24f, 2.0f), new Vector3(0.022f, 0.022f, 0.22f), steel, FaceUV.Atlas(S_STEEL));
-
-        // Achterwand-tegels
-        Box("Backsplash", p, new Vector3(runCx, 1.185f, Z1 - 0.006f), new Vector3(runW, 0.53f, 0.012f), M["M_BacksplashTile"], FaceUV.Tiled(0.6f));
-
-        // Bovenkasten
-        void Upper(string n, float x0, float x1, int doors)
+        void Door(Transform f, string n, float x0, float x1, float y0, float y1, bool handleTop = true)
         {
-            Box(n + "_Carcass", p, new Vector3((x0 + x1) / 2, 1.825f, 2.03f), new Vector3(x1 - x0, 0.75f, 0.34f), trim, FaceUV.Atlas(R_WHITE));
+            Box(n, f, new Vector3((x0 + x1) / 2, (y0 + y1) / 2, RunFront + 0.01f), new Vector3(x1 - x0 - 0.004f, y1 - y0 - 0.004f, 0.02f), oak, FaceUV.Tiled(0.9f));
+            float hy = handleTop ? y1 - 0.06f : (y0 + y1) / 2;
+            Box(n + "_Handle", f, new Vector3((x0 + x1) / 2, hy, RunFront - 0.012f), new Vector3(Mathf.Min(0.16f, (x1 - x0) * 0.5f), 0.012f, 0.02f), steel, FaceUV.Atlas(S_STEEL));
+        }
+        void Drawers(Transform f, string n, float x0, float x1)
+        {
+            Door(f, n + "_1", x0, x1, 0.62f, 0.87f, false);
+            Door(f, n + "_2", x0, x1, 0.37f, 0.62f, false);
+            Door(f, n + "_3", x0, x1, 0.11f, 0.37f, false);
+        }
+        void Upper(Transform f, string n, float x0, float x1, int doors)
+        {
+            Box(n + "_Carcass", f, new Vector3((x0 + x1) / 2, 1.825f, -0.17f), new Vector3(x1 - x0, 0.75f, 0.34f), trim, FaceUV.Atlas(R_WHITE));
             float w = (x1 - x0) / doors;
             for (int i = 0; i < doors; i++)
             {
                 float a = x0 + i * w, b = a + w;
-                Box($"{n}_Door{i}", p, new Vector3((a + b) / 2, 1.825f, 1.85f), new Vector3(w - 0.004f, 0.746f, 0.02f), oak, FaceUV.Tiled(0.9f));
-                Box($"{n}_Handle{i}", p, new Vector3((a + b) / 2, 1.5f, 1.828f), new Vector3(0.14f, 0.012f, 0.02f), steel, FaceUV.Atlas(S_STEEL));
+                Box($"{n}_Door{i}", f, new Vector3((a + b) / 2, 1.825f, -0.35f), new Vector3(w - 0.004f, 0.746f, 0.02f), oak, FaceUV.Tiled(0.9f));
+                Box($"{n}_Handle{i}", f, new Vector3((a + b) / 2, 1.5f, -0.372f), new Vector3(0.14f, 0.012f, 0.02f), steel, FaceUV.Atlas(S_STEEL));
             }
         }
-        Upper("Upper_Left", -2.5f, -1.3f, 2);
-        Upper("Upper_Right", -0.3f, 1.3f, 2);
 
-        // Microgolf, koffiezet, waterkoker
-        Box("Microwave", p, new Vector3(0.25f, 1.07f, 1.97f), new Vector3(0.5f, 0.3f, 0.36f), app, Front(A_MICRO, A_BLACK));
-        Box("CoffeeMachine", p, new Vector3(0.9f, 1.08f, 2.02f), new Vector3(0.2f, 0.32f, 0.26f), app, FaceUV.Atlas(A_BLACK));
-        // Koffiekan, theedoek: Props_Neon (KitchenPropsDresser)
-        Cyl("Kettle", p, new Vector3(-1.15f, 0.92f, 2.0f), 0.08f, 0.065f, 0.2f, steel, S_STEEL, S_STEEL, 18);
+        // ---- Achtermuur (x -4.5..-1.2): spoelbak onder het raam, vaatwas ----
+        var back = BackFrame(p);
+        BaseRun(back, "Back", X0, -1.2f);
+        Door(back, "Door_Corner", X0, -3.9f, 0.11f, 0.87f);
+        Drawers(back, "Drawer_BackL", -3.9f, -3.5f);
+        Door(back, "Door_Sink_L", -3.5f, -2.9f, 0.11f, 0.87f);
+        Door(back, "Door_Sink_R", -2.9f, -2.3f, 0.11f, 0.87f);
+        Door(back, "Door_Dishwasher", -2.3f, -1.7f, 0.11f, 0.87f);
+        Drawers(back, "Drawer_BackR", -1.7f, -1.2f);
+        Box("Sink_Rim", back, new Vector3(-2.9f, 0.926f, -0.32f), new Vector3(0.62f, 0.012f, 0.46f), steel, Faces(S_STEEL, S_STEEL, S_STEEL, S_STEEL, S_STEEL, S_STEEL));
+        Box("Sink_Basin", back, new Vector3(-2.9f, 0.9335f, -0.32f), new Vector3(0.5f, 0.002f, 0.36f), steel, Faces(S_DARK, S_DARK, S_DRAIN, S_DARK, S_DARK, S_DARK));
+        Cyl("Tap_Post", back, new Vector3(-2.9f, 0.932f, -0.1f), 0.016f, 0.014f, 0.32f, steel, S_STEEL, S_STEEL, 12);
+        Box("Tap_Spout", back, new Vector3(-2.9f, 1.24f, -0.2f), new Vector3(0.022f, 0.022f, 0.22f), steel, FaceUV.Atlas(S_STEEL));
+        Box("Backsplash_L", back, new Vector3((X0 - 3.6f) / 2, 1.185f, -0.006f), new Vector3(-3.6f - X0, 0.53f, 0.012f), M["M_BacksplashTile"], FaceUV.Tiled(0.6f));
+        Box("Backsplash_R", back, new Vector3(-1.7f, 1.185f, -0.006f), new Vector3(1.0f, 0.53f, 0.012f), M["M_BacksplashTile"], FaceUV.Tiled(0.6f));
+        Upper(back, "Upper_BackL", X0, -3.6f, 2);
+        Upper(back, "Upper_BackR", -2.2f, -1.2f, 2);
+        Box("Microwave", back, new Vector3(-1.95f, 1.07f, -0.23f), new Vector3(0.5f, 0.3f, 0.36f), app, Front(A_MICRO, A_BLACK));
+        Box("CoffeeMachine", back, new Vector3(-1.38f, 1.08f, -0.18f), new Vector3(0.2f, 0.32f, 0.26f), app, FaceUV.Atlas(A_BLACK));
+        // Koffiekan, theedoek, afwasrek, radio: Props_Neon (KitchenPropsDresser)
 
-        // Koelkast + hoge kast
-        Box("Fridge", p, new Vector3(1.7f, 0.925f, 1.875f), new Vector3(0.7f, 1.85f, 0.65f), app, FaceUV.Atlas(A_WHITE));
-        Box("Fridge_Split", p, new Vector3(1.7f, 1.22f, 1.5485f), new Vector3(0.69f, 0.006f, 0.004f), app, FaceUV.Atlas(A_BLACK));
-        Box("Fridge_HandleTop", p, new Vector3(1.39f, 1.5f, 1.53f), new Vector3(0.02f, 0.4f, 0.03f), steel, FaceUV.Atlas(S_STEEL));
-        Box("Fridge_HandleBottom", p, new Vector3(1.39f, 0.95f, 1.53f), new Vector3(0.02f, 0.3f, 0.03f), steel, FaceUV.Atlas(S_STEEL));
-        Box("TallCabinet", p, new Vector3(2.29f, 1.1f, 1.89f), new Vector3(0.42f, 2.2f, 0.62f), oak, FaceUV.Tiled(0.9f));
+        // ---- Linkermuur (wereld z -0.6..1.9): oven + kookplaat + dampkap ----
+        var left = LeftFrame(p);
+        BaseRun(left, "Left", -0.6f, 1.87f);
+        Door(left, "Door_LeftA", -0.6f, -0.15f, 0.11f, 0.87f);
+        Drawers(left, "Drawer_Left", -0.15f, 0.35f);
+        Door(left, "Drawer_Oven", 0.35f, 0.95f, 0.11f, 0.2f, false);
+        Door(left, "Door_LeftB", 0.95f, 1.4f, 0.11f, 0.87f);
+        Door(left, "Door_LeftC", 1.4f, 1.87f, 0.11f, 0.87f);
+        Box("Oven", left, new Vector3(0.65f, 0.535f, RunFront + 0.01f), new Vector3(0.594f, 0.66f, 0.02f), app, Front(A_OVEN, A_BLACK));
+        Box("Oven_Handle", left, new Vector3(0.65f, 0.78f, RunFront - 0.02f), new Vector3(0.46f, 0.015f, 0.02f), steel, FaceUV.Atlas(S_STEEL));
+        Box("Hob", left, new Vector3(0.65f, 0.924f, -0.3f), new Vector3(0.58f, 0.008f, 0.5f), app, Faces(A_BLACK, A_BLACK, A_HOB, A_BLACK, A_BLACK, A_BLACK));
+        Box("Hood_Canopy", left, new Vector3(0.65f, 1.62f, -0.25f), new Vector3(0.6f, 0.1f, 0.5f), steel, Faces(S_STEEL, S_STEEL, S_STEEL, S_FILTER, S_STEEL, S_STEEL));
+        Box("Hood_Chimney", left, new Vector3(0.65f, 2.135f, -0.12f), new Vector3(0.3f, 0.93f, 0.24f), steel, FaceUV.Atlas(S_STEEL));
+        Box("Backsplash_Left", left, new Vector3(0.635f, 1.185f, -0.006f), new Vector3(2.47f, 0.53f, 0.012f), M["M_BacksplashTile"], FaceUV.Tiled(0.6f));
+        Upper(left, "Upper_LeftA", -0.6f, 0.35f, 2);
+        Upper(left, "Upper_LeftB", 0.95f, 1.87f, 2);
+        Cyl("Kettle", left, new Vector3(1.6f, 0.92f, -0.25f), 0.08f, 0.065f, 0.2f, steel, S_STEEL, S_STEEL, 18);
 
+        // ---- Koelkast + hoge kast (linkermuur, z -1.77..-0.65) ----
+        var fr = FridgeFrame(p);
+        Box("Fridge", fr, new Vector3(0, 0.925f, -0.325f), new Vector3(0.7f, 1.85f, 0.65f), app, FaceUV.Atlas(A_WHITE));
+        Box("Fridge_Split", fr, new Vector3(0, 1.22f, -0.6515f), new Vector3(0.69f, 0.006f, 0.004f), app, FaceUV.Atlas(A_BLACK));
+        Box("Fridge_HandleTop", fr, new Vector3(-0.31f, 1.5f, -0.67f), new Vector3(0.02f, 0.4f, 0.03f), steel, FaceUV.Atlas(S_STEEL));
+        Box("Fridge_HandleBottom", fr, new Vector3(-0.31f, 0.95f, -0.67f), new Vector3(0.02f, 0.3f, 0.03f), steel, FaceUV.Atlas(S_STEEL));
+        Box("TallCabinet", fr, new Vector3(-0.56f, 1.1f, -0.31f), new Vector3(0.42f, 2.2f, 0.62f), oak, FaceUV.Tiled(0.9f));
         // Papieren op de koelkast (altijd)
         var atlas = M["M_Set_Birthday58_Atlas"];
-        QuadObj("Fridge_GroceryList", p, new Vector3(1.97f, 1.6f, 1.5475f), Vector3.zero, 0.1f, 0.15f, atlas, B_GROCERY);
-        QuadObj("Fridge_Frituur", p, new Vector3(1.47f, 1.67f, 1.5475f), new Vector3(0, 0, 4), 0.1f, 0.15f, atlas, B_FRITUUR);
-        Magnet(p, new Vector3(1.97f, 1.66f, 1.54f), B_YELLOW);
-        Magnet(p, new Vector3(1.47f, 1.73f, 1.54f), B_BLUE);
+        QuadObj("Fridge_GroceryList", fr, new Vector3(0.27f, 1.6f, -0.6525f), Vector3.zero, 0.1f, 0.15f, atlas, B_GROCERY);
+        QuadObj("Fridge_Frituur", fr, new Vector3(-0.23f, 1.67f, -0.6525f), new Vector3(0, 0, 4), 0.1f, 0.15f, atlas, B_FRITUUR);
+        Magnet(fr, new Vector3(0.27f, 1.66f, -0.66f), B_YELLOW);
+        Magnet(fr, new Vector3(-0.23f, 1.73f, -0.66f), B_BLUE);
+
+        // ---- Kookeiland (x -3.0..-1.9, z -0.4..1.0), barkrukken aan de eethoekkant (props) ----
+        Box("Island_Carcass", p, new Vector3(-2.45f, 0.49f, 0.3f), new Vector3(1.06f, 0.78f, 1.36f), trim, FaceUV.Atlas(R_WHITE));
+        Box("Island_Plinth", p, new Vector3(-2.45f, 0.05f, 0.3f), new Vector3(1.0f, 0.1f, 1.3f), trim, FaceUV.Atlas(R_BLACK));
+        Box("Island_Worktop", p, new Vector3(-2.33f, 0.9f, 0.3f), new Vector3(1.34f, 0.04f, 1.44f), M["M_Worktop"], FaceUV.Tiled(1.2f));
+        Box("Island_Panel", p, new Vector3(-1.91f, 0.49f, 0.3f), new Vector3(0.02f, 0.78f, 1.36f), oak, FaceUV.Tiled(0.9f));
+        var island = Frame("Frame_Eiland", p, new Vector3(-2.38f, 0, 0.3f), 90); // fronten naar de kookplaat (-X)
+        Door(island, "Door_IslandA", -0.68f, -0.23f, 0.11f, 0.87f);
+        Drawers(island, "Drawer_Island", -0.23f, 0.23f);
+        Door(island, "Door_IslandB", 0.23f, 0.68f, 0.11f, 0.87f);
     }
 
     // =====================================================================
@@ -396,7 +471,7 @@ public static class IRLKitchenBuilder
     private static void BuildDining(Transform p)
     {
         var oak = M["M_DiningOak"];
-        Vector3 c = new Vector3(0.1f, 0f, -0.15f);
+        Vector3 c = TableC;
         Box("Table_Top", p, c + new Vector3(0, 0.74f, 0), new Vector3(1.6f, 0.04f, 0.9f), oak, FaceUV.Tiled(1.2f));
         foreach (var sx in new[] { -1, 1 })
             foreach (var sz in new[] { -1, 1 })
@@ -406,13 +481,13 @@ public static class IRLKitchenBuilder
 
         // Stoelen ingeschoven (zitting half onder het tafelblad), zodat je vanachter de stoelen makkelijk over de
         // tafel reikt. Elk een tikje anders gedraaid/verschoven: zo staan stoelen in een echte keuken.
-        Chair(p, new Vector3(-0.31f, 0, -0.74f), 183);
-        Chair(p, new Vector3(0.52f, 0, -0.72f), 177.5f);
-        Chair(p, new Vector3(-0.29f, 0, 0.44f), -2.5f);
-        Chair(p, new Vector3(0.49f, 0, 0.47f), 4f);
-        Chair(p, new Vector3(-0.83f, 0, -0.13f), -87f);
+        Chair(p, c + new Vector3(-0.41f, 0, -0.59f), 183);
+        Chair(p, c + new Vector3(0.42f, 0, -0.57f), 177.5f);
+        Chair(p, c + new Vector3(-0.39f, 0, 0.59f), -2.5f);
+        Chair(p, c + new Vector3(0.39f, 0, 0.62f), 4f);
+        Chair(p, c + new Vector3(-0.93f, 0, 0.02f), -87f);
 
-        var rug = QuadObj("Rug", p, new Vector3(0.1f, 0.004f, -0.15f), new Vector3(90, 0, 0), 2.7f, 1.9f, M["M_Rug"], new Rect(0, 0, 1, 1));
+        var rug = QuadObj("Rug", p, c + new Vector3(0, 0.004f, 0), new Vector3(90, 0, 0), 2.7f, 1.9f, M["M_Rug"], new Rect(0, 0, 1, 1));
         rug.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
     }
 
@@ -442,32 +517,35 @@ public static class IRLKitchenBuilder
         var refs = new DecorRefs();
         var oak = M["M_DiningOak"]; var atlas = M["M_Set_Birthday58_Atlas"]; var props = M["M_KitchenProps_Base_B"];
 
-        // Dressoir aan de linkermuur (naast het raam) met het rouwkaartje van Marc
-        Box("Sideboard", p, new Vector3(-2.275f, 0.425f, -1.2f), new Vector3(0.45f, 0.85f, 1.1f), oak, FaceUV.Tiled(1f));
-        Box("Sideboard_DoorA", p, new Vector3(-2.04f, 0.43f, -1.47f), new Vector3(0.02f, 0.7f, 0.53f), M["M_KitchenOak"], FaceUV.Tiled(0.9f));
-        Box("Sideboard_DoorB", p, new Vector3(-2.04f, 0.43f, -0.93f), new Vector3(0.02f, 0.7f, 0.53f), M["M_KitchenOak"], FaceUV.Tiled(0.9f));
-        refs.marcCard = QuadObj("Marc_Rouwkaart", p, new Vector3(-2.3f, 0.94f, -1.05f), new Vector3(-8, -90, 0), 0.12f, 0.18f, atlas, B_MARC, true);
-        Box("Marc_Stand", p, new Vector3(-2.33f, 0.87f, -1.05f), new Vector3(0.03f, 0.04f, 0.1f), oak, FaceUV.Tiled(1f));
-        Box("PhotoFrame", p, new Vector3(-2.38f, 0.98f, -1.5f), new Vector3(0.02f, 0.26f, 0.2f), atlas, Faces(B_DRAWING, B_KRAFT, B_KRAFT, B_KRAFT, B_KRAFT, B_KRAFT));
-        // Planten op het dressoir en de vensterbank: Props_Neon (gezond/verwelkt, KitchenPropsDresser)
+        // Dressoir tegen de achtermuur (x -0.55..0.55), recht tegenover de speler, met het rouwkaartje van Marc
+        Box("Sideboard", p, new Vector3(0, 0.425f, Z1 - 0.225f), new Vector3(1.1f, 0.85f, 0.45f), oak, FaceUV.Tiled(1f));
+        Box("Sideboard_DoorA", p, new Vector3(-0.27f, 0.43f, Z1 - 0.46f), new Vector3(0.53f, 0.7f, 0.02f), M["M_KitchenOak"], FaceUV.Tiled(0.9f));
+        Box("Sideboard_DoorB", p, new Vector3(0.27f, 0.43f, Z1 - 0.46f), new Vector3(0.53f, 0.7f, 0.02f), M["M_KitchenOak"], FaceUV.Tiled(0.9f));
+        refs.marcCard = QuadObj("Marc_Rouwkaart", p, new Vector3(-0.15f, 0.94f, Z1 - 0.2f), new Vector3(-8, 0, 0), 0.12f, 0.18f, atlas, B_MARC, true);
+        Box("Marc_Stand", p, new Vector3(-0.15f, 0.87f, Z1 - 0.17f), new Vector3(0.1f, 0.04f, 0.03f), oak, FaceUV.Tiled(1f));
+        Box("PhotoFrame", p, new Vector3(0.08f, 0.98f, Z1 - 0.12f), new Vector3(0.2f, 0.26f, 0.02f), atlas, Faces(B_KRAFT, B_KRAFT, B_KRAFT, B_KRAFT, B_KRAFT, B_DRAWING));
+        // Planten op het dressoir en het aanrecht: Props_Neon (gezond/verwelkt, KitchenPropsDresser)
 
-        // Klok boven het dressoir (= ook de "tijd terugdraaien"-knop op het einde)
-        refs.clock = Cyl("Wall_Clock", p, new Vector3(X0 + 0.005f, 1.85f, -1.2f), 0.17f, 0.17f, 0.04f, props, R_BLACK, P_CLOCK, 32, new Vector3(0, 0, -90));
+        // Klok boven het dressoir (= ook de "tijd terugdraaien"-knop op het einde). De wijzerplaat kijkt naar -Z:
+        // KitchenTimelapse leest die richting uit transform.up van de klok.
+        float cy = 1.85f, cw = Z1 - 0.005f;
+        refs.clock = Cyl("Wall_Clock", p, new Vector3(0, cy, cw), 0.17f, 0.17f, 0.04f, props, R_BLACK, P_CLOCK, 32, new Vector3(-90, 0, 0));
         refs.clock.GetComponent<MeshRenderer>().sharedMaterial = props;
-        Box("Clock_HandHour", refs.clock.transform.parent, new Vector3(X0 + 0.05f, 1.88f, -1.18f), new Vector3(0.005f, 0.08f, 0.012f), M["M_RoomTrim"], FaceUV.Atlas(R_BLACK)).transform.localRotation = Quaternion.Euler(30, 0, 0);
-        Box("Clock_HandMinute", refs.clock.transform.parent, new Vector3(X0 + 0.052f, 1.9f, -1.24f), new Vector3(0.005f, 0.12f, 0.008f), M["M_RoomTrim"], FaceUV.Atlas(R_BLACK)).transform.localRotation = Quaternion.Euler(-40, 0, 0);
-        refs.clockRing = Mesh("Clock_Highlight", p, Ring(0.19f, 0.22f, 40), M["M_Highlight"], new Vector3(X0 + 0.06f, 1.85f, -1.2f), new Vector3(0, 0, -90), false, false);
+        Box("Clock_HandHour", refs.clock.transform.parent, new Vector3(0.02f, cy + 0.03f, cw - 0.045f), new Vector3(0.012f, 0.08f, 0.005f), M["M_RoomTrim"], FaceUV.Atlas(R_BLACK)).transform.localRotation = Quaternion.Euler(0, 0, -30);
+        Box("Clock_HandMinute", refs.clock.transform.parent, new Vector3(-0.04f, cy + 0.05f, cw - 0.047f), new Vector3(0.008f, 0.12f, 0.005f), M["M_RoomTrim"], FaceUV.Atlas(R_BLACK)).transform.localRotation = Quaternion.Euler(0, 0, 40);
+        refs.clockRing = Mesh("Clock_Highlight", p, Ring(0.19f, 0.22f, 40), M["M_Highlight"], new Vector3(0, cy, cw - 0.055f), new Vector3(-90, 0, 0), false, false);
 
-        // Schilderij aan de rechtermuur, deurmat
-        Box("Painting", p, new Vector3(X1 - 0.02f, 1.6f, 0.3f), new Vector3(0.03f, 0.42f, 0.7f), props, Faces(P_PAINTING, P_PAINTING, P_PAINTING, P_PAINTING, P_PAINTING, P_PAINTING)
-            .Select((f, i) => i == 1 ? f : FaceUV.Atlas(B_KRAFT)).ToArray()).GetComponent<MeshRenderer>().sharedMaterial = props;
-        QuadObj("Doormat", p, new Vector3(X1 - 0.35f, 0.004f, -1.3f), new Vector3(90, 90, 0), 0.8f, 0.5f, props, P_MAT);
+        // Schilderij aan de voormuur (naast de achterdeur), deurmat aan de achterdeur
+        Box("Painting", p, new Vector3(-0.6f, 1.6f, Z0 + 0.02f), new Vector3(0.7f, 0.42f, 0.03f), props, Faces(P_PAINTING, P_PAINTING, P_PAINTING, P_PAINTING, P_PAINTING, P_PAINTING)
+            .Select((f, i) => i == 4 ? f : FaceUV.Atlas(B_KRAFT)).ToArray()).GetComponent<MeshRenderer>().sharedMaterial = props;
+        QuadObj("Doormat", p, new Vector3(-2.4f, 0.004f, Z0 + 0.35f), new Vector3(90, 0, 0), 0.8f, 0.5f, props, P_MAT);
 
         // Hanglamp boven de tafel
-        Cyl("Lamp_Cord", p, new Vector3(0.1f, 1.95f, -0.15f), 0.004f, 0.004f, H - 1.95f, M["M_RoomTrim"], R_BLACK, R_BLACK, 6);
-        Mesh("Lamp_Shade", p, Cylinder(0.22f, 0.05f, 0.2f, 28, FaceUV.Tiled(1), FaceUV.Tiled(1), false, false), M["M_LampShade"], new Vector3(0.1f, 1.75f, -0.15f), default, false)
+        Vector3 lamp = TableC;
+        Cyl("Lamp_Cord", p, new Vector3(lamp.x, 1.95f, lamp.z), 0.004f, 0.004f, H - 1.95f, M["M_RoomTrim"], R_BLACK, R_BLACK, 6);
+        Mesh("Lamp_Shade", p, Cylinder(0.22f, 0.05f, 0.2f, 28, FaceUV.Tiled(1), FaceUV.Tiled(1), false, false), M["M_LampShade"], new Vector3(lamp.x, 1.75f, lamp.z), default, false)
             .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        var bulb = Mesh("Lamp_Bulb", p, Sphere(0.045f, 10, 14, FaceUV.Tiled(1)), M["M_Bulb"], new Vector3(0.1f, 1.78f, -0.15f), default, false);
+        var bulb = Mesh("Lamp_Bulb", p, Sphere(0.045f, 10, 14, FaceUV.Tiled(1)), M["M_Bulb"], new Vector3(lamp.x, 1.78f, lamp.z), default, false);
         bulb.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         return refs;
     }
@@ -500,7 +578,7 @@ public static class IRLKitchenBuilder
         float top = 0.76f;
 
         // Taart met kaarsjes
-        var cake = Obj("Cake", p, new Vector3(0.1f, top, -0.1f));
+        var cake = Obj("Cake", p, TableC + new Vector3(0f, top, 0.05f));
         Cyl("Cake_Plate", cake.transform, Vector3.zero, 0.17f, 0.17f, 0.012f, atlas, B_WHITE, B_WHITE, 28);
         Cyl("Cake_Body", cake.transform, new Vector3(0, 0.012f, 0), 0.12f, 0.12f, 0.09f, atlas, B_CAKE, B_CREAM, 28);
         var list = new List<Candle>();
@@ -525,31 +603,32 @@ public static class IRLKitchenBuilder
         candleSet.glow = glow;
 
         // Borden en tassen
-        foreach (var pos in new[] { new Vector3(-0.3f, top, -0.48f), new Vector3(0.5f, top, -0.48f), new Vector3(-0.3f, top, 0.18f), new Vector3(0.5f, top, 0.18f) })
+        foreach (var pos in new[] { TableC + new Vector3(-0.4f, top, -0.33f), TableC + new Vector3(0.4f, top, -0.33f), TableC + new Vector3(-0.4f, top, 0.33f), TableC + new Vector3(0.4f, top, 0.33f) })
         {
             Cyl("Plate", p, pos, 0.11f, 0.11f, 0.012f, atlas, B_WHITE, B_WHITE, 24);
             Cyl("Cup", p, pos + new Vector3(0.16f, 0, pos.z < 0 ? 0.06f : -0.06f), 0.036f, 0.04f, 0.085f, atlas, B_WHITE, B_KRAFT, 14);
         }
 
         // Cadeautje
-        Box("Gift", p, new Vector3(0.78f, top + 0.06f, 0.18f), new Vector3(0.18f, 0.12f, 0.14f), atlas, FaceUV.Atlas(B_NAVYDOTS));
-        Box("Gift_Ribbon", p, new Vector3(0.78f, top + 0.061f, 0.18f), new Vector3(0.03f, 0.122f, 0.142f), atlas, FaceUV.Atlas(B_RED));
+        Box("Gift", p, TableC + new Vector3(0.68f, top + 0.06f, 0.33f), new Vector3(0.18f, 0.12f, 0.14f), atlas, FaceUV.Atlas(B_NAVYDOTS));
+        Box("Gift_Ribbon", p, TableC + new Vector3(0.68f, top + 0.061f, 0.33f), new Vector3(0.03f, 0.122f, 0.142f), atlas, FaceUV.Atlas(B_RED));
 
         // Verjaardagskaarten
-        QuadObj("Card_Sideboard", p, new Vector3(-2.3f, 0.93f, -1.3f), new Vector3(-8, -90, 0), 0.1f, 0.15f, atlas, B_CARD1);
-        QuadObj("Card_Worktop", p, new Vector3(0.62f, 0.995f, 2.12f), new Vector3(-8, 0, 0), 0.1f, 0.15f, atlas, B_CARD2);
+        QuadObj("Card_Sideboard", p, new Vector3(0.24f, 0.93f, Z1 - 0.22f), new Vector3(-8, 0, 0), 0.1f, 0.15f, atlas, B_CARD1);
+        QuadObj("Card_Worktop", p, new Vector3(-1.62f, 0.995f, Z1 - 0.1f), new Vector3(-8, 0, 0), 0.1f, 0.15f, atlas, B_CARD2);
 
         // Ballonnen
-        Balloon(p, new Vector3(1.95f, 2.2f, 0.95f), B_RED);
-        Balloon(p, new Vector3(2.18f, 2.3f, 0.62f), B_TEAL);
-        Balloon(p, new Vector3(1.85f, 2.32f, 0.42f), B_YELLOW);
-        Balloon(p, new Vector3(-1.95f, 2.28f, -1.62f), B_CORAL);
-        Balloon(p, new Vector3(-1.62f, 2.22f, -1.78f), B_WHITE);
-        Balloon(p, new Vector3(-1.78f, 2.36f, -1.45f), B_PINK);
+        // boven Luc's plek aan de grens, en in de hoek bij de koelkast
+        Balloon(p, new Vector3(1.25f, 2.2f, 1.0f), B_RED);
+        Balloon(p, new Vector3(1.45f, 2.3f, 0.7f), B_TEAL);
+        Balloon(p, new Vector3(1.15f, 2.32f, 0.45f), B_YELLOW);
+        Balloon(p, new Vector3(-3.2f, 2.28f, -1.75f), B_CORAL);
+        Balloon(p, new Vector3(-2.95f, 2.22f, -1.95f), B_WHITE);
+        Balloon(p, new Vector3(-3.1f, 2.36f, -1.55f), B_PINK);
 
         // Slinger "GELUKKIGE VERJAARDAG" boven het keukenblok
         const string text = "GELUKKIGE VERJAARDAG";
-        float x0 = -2.42f, x1 = 1.25f, y = 2.54f, z = 1.82f;
+        float x0 = X0 + 0.08f, x1 = -1.25f, y = 2.54f, z = Z1 - 0.38f;
         Box("Bunting_String", p, new Vector3((x0 + x1) / 2, y - 0.03f, z), new Vector3(x1 - x0, 0.004f, 0.004f), atlas, FaceUV.Atlas(B_KRAFT));
         for (int i = 0; i < text.Length; i++)
         {
@@ -575,40 +654,43 @@ public static class IRLKitchenBuilder
         var atlas = M["M_Set_Birthday58_Atlas"];
         float top = 0.76f;
         // Luc's lege stoel aan het hoofd van de tafel, met een dekentje
-        Chair(p, new Vector3(1.3f, 0, -0.15f), 90);
-        Box("Blanket_Seat", p, new Vector3(1.3f, 0.49f, -0.15f), new Vector3(0.42f, 0.04f, 0.44f), atlas, FaceUV.Atlas(B_TEAL));
-        Box("Blanket_Fold", p, new Vector3(1.09f, 0.36f, -0.15f), new Vector3(0.03f, 0.24f, 0.44f), atlas, FaceUV.Atlas(B_TEAL));
+        Vector3 seat = new Vector3(LucX, 0, TableC.z);
+        Chair(p, seat, 90);
+        Box("Blanket_Seat", p, seat + new Vector3(0, 0.49f, 0), new Vector3(0.42f, 0.04f, 0.44f), atlas, FaceUV.Atlas(B_TEAL));
+        Box("Blanket_Fold", p, seat + new Vector3(-0.21f, 0.36f, 0), new Vector3(0.03f, 0.24f, 0.44f), atlas, FaceUV.Atlas(B_TEAL));
         // Medicijnen, glas water, een kop koffie voor jou
-        Box("Pills_A", p, new Vector3(0.0f, top + 0.0125f, -0.3f), new Vector3(0.07f, 0.025f, 0.045f), atlas, FaceUV.Atlas(B_WHITE));
-        Box("Pills_B", p, new Vector3(0.09f, top + 0.0125f, -0.25f), new Vector3(0.06f, 0.025f, 0.04f), atlas, FaceUV.Atlas(B_BLUE));
-        Cyl("Pill_Bottle", p, new Vector3(0.18f, top, -0.32f), 0.025f, 0.025f, 0.08f, atlas, B_CORAL, B_WHITE, 12);
-        Cyl("Water_Glass", p, new Vector3(-0.08f, top, -0.2f), 0.033f, 0.036f, 0.1f, M["M_Glass"], FaceUV.Tiled(1), FaceUV.Tiled(1), 16);
-        Cyl("Coffee_Cup", p, new Vector3(0.12f, top, -0.5f), 0.036f, 0.04f, 0.085f, atlas, B_WHITE, B_KRAFT, 14);
+        Box("Pills_A", p, TableC + new Vector3(-0.1f, top + 0.0125f, -0.15f), new Vector3(0.07f, 0.025f, 0.045f), atlas, FaceUV.Atlas(B_WHITE));
+        Box("Pills_B", p, TableC + new Vector3(-0.01f, top + 0.0125f, -0.1f), new Vector3(0.06f, 0.025f, 0.04f), atlas, FaceUV.Atlas(B_BLUE));
+        Cyl("Pill_Bottle", p, TableC + new Vector3(0.08f, top, -0.17f), 0.025f, 0.025f, 0.08f, atlas, B_CORAL, B_WHITE, 12);
+        Cyl("Water_Glass", p, TableC + new Vector3(-0.18f, top, -0.05f), 0.033f, 0.036f, 0.1f, M["M_Glass"], FaceUV.Tiled(1), FaceUV.Tiled(1), 16);
+        Cyl("Coffee_Cup", p, TableC + new Vector3(0.02f, top, -0.35f), 0.036f, 0.04f, 0.085f, atlas, B_WHITE, B_KRAFT, 14);
         // Afspraakkaartjes op de koelkast
-        QuadObj("Fridge_Appointments", p, new Vector3(1.72f, 1.42f, 1.5475f), Vector3.zero, 0.24f, 0.09f, atlas, B_REMINDER);
-        Magnet(p, new Vector3(1.72f, 1.47f, 1.54f), B_RED);
+        var fr = FridgeFrame(p);
+        QuadObj("Fridge_Appointments", fr, new Vector3(0.02f, 1.42f, -0.6525f), Vector3.zero, 0.24f, 0.09f, atlas, B_REMINDER);
+        Magnet(fr, new Vector3(0.02f, 1.47f, -0.66f), B_RED);
     }
 
     private static void BuildFuture(Transform p)
     {
         var atlas = M["M_Set_Birthday58_Atlas"];
         // Kindertekening en de nieuwe uitnodiging op de koelkast
-        QuadObj("Fridge_Drawing", p, new Vector3(1.72f, 1.45f, 1.5475f), new Vector3(0, 0, -3), 0.18f, 0.24f, atlas, B_DRAWING);
-        Magnet(p, new Vector3(1.72f, 1.56f, 1.54f), B_RED);
-        QuadObj("Fridge_NewEnvelope", p, new Vector3(1.62f, 1.05f, 1.5475f), new Vector3(0, 0, 2), 0.22f, 0.11f, atlas, B_ENV);
-        Magnet(p, new Vector3(1.62f, 1.1f, 1.54f), B_YELLOW);
+        var fr = FridgeFrame(p);
+        QuadObj("Fridge_Drawing", fr, new Vector3(0.02f, 1.45f, -0.6525f), new Vector3(0, 0, -3), 0.18f, 0.24f, atlas, B_DRAWING);
+        Magnet(fr, new Vector3(0.02f, 1.56f, -0.66f), B_RED);
+        QuadObj("Fridge_NewEnvelope", fr, new Vector3(-0.08f, 1.05f, -0.6525f), new Vector3(0, 0, 2), 0.22f, 0.11f, atlas, B_ENV);
+        Magnet(fr, new Vector3(-0.08f, 1.1f, -0.66f), B_YELLOW);
         // Bloemen op tafel en twee ballonnen
-        Cyl("Vase", p, new Vector3(0.1f, 0.76f, -0.1f), 0.045f, 0.055f, 0.18f, M["M_Glass"], FaceUV.Tiled(1), FaceUV.Tiled(1), 16);
+        Cyl("Vase", p, TableC + new Vector3(0f, 0.76f, 0.05f), 0.045f, 0.055f, 0.18f, M["M_Glass"], FaceUV.Tiled(1), FaceUV.Tiled(1), 16);
         Rect[] flowerCols = { B_YELLOW, B_RED, B_PINK, B_CORAL, B_YELLOW };
         for (int i = 0; i < 5; i++)
         {
             float a = i * 72f * Mathf.Deg2Rad;
-            Vector3 head = new Vector3(0.1f + Mathf.Cos(a) * 0.05f, 1.02f + (i % 2) * 0.03f, -0.1f + Mathf.Sin(a) * 0.05f);
-            Box("Stem", p, (head + new Vector3(0.1f, 0.85f, -0.1f)) / 2f, new Vector3(0.004f, head.y - 0.85f, 0.004f), atlas, FaceUV.Atlas(B_GREEN)).GetComponent<Collider>().enabled = false;
+            Vector3 head = TableC + new Vector3(Mathf.Cos(a) * 0.05f, 1.02f + (i % 2) * 0.03f, 0.05f + Mathf.Sin(a) * 0.05f);
+            Box("Stem", p, (head + TableC + new Vector3(0f, 0.85f, 0.05f)) / 2f, new Vector3(0.004f, head.y - 0.85f, 0.004f), atlas, FaceUV.Atlas(B_GREEN)).GetComponent<Collider>().enabled = false;
             Mesh("Flower", p, Sphere(0.03f, 6, 8, flowerCols[i]), atlas, head, default, false);
         }
-        Balloon(p, new Vector3(1.95f, 2.25f, 0.9f), B_TEAL);
-        Balloon(p, new Vector3(-1.85f, 2.3f, -1.6f), B_YELLOW);
+        Balloon(p, new Vector3(1.25f, 2.25f, 0.95f), B_TEAL);
+        Balloon(p, new Vector3(-3.0f, 2.3f, -1.7f), B_YELLOW);
     }
 
     // =====================================================================
@@ -623,27 +705,34 @@ public static class IRLKitchenBuilder
         var sunGo = GameObject.Find("Directional Light (Sunlight)"); if (sunGo == null) sunGo = new GameObject("Directional Light (Sunlight)");
         var sun = GetOrAdd<Light>(sunGo);
         sun.type = LightType.Directional;
-        sun.transform.rotation = Quaternion.Euler(32f, 78f, 0f); // door het raam (linkermuur) naar binnen
+        sun.transform.rotation = Quaternion.Euler(34f, 195f, 0f); // door het raam boven de spoelbak (achtermuur) naar binnen
         sun.color = new Color(1f, 0.93f, 0.8f);
         sun.intensity = 1.3f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.75f;
         refs.sun = sun;
 
-        var lampGo = Obj("Lamp_Light", root, new Vector3(0.1f, 1.7f, -0.15f));
+        var lampGo = Obj("Lamp_Light", root, TableC + new Vector3(0f, 1.7f, 0f));
         var lamp = lampGo.AddComponent<Light>();
         lamp.type = LightType.Point; lamp.range = 5f; lamp.intensity = 2.2f; lamp.color = new Color(1f, 0.86f, 0.68f);
         lamp.shadows = LightShadows.None;
         refs.lamp = lamp;
 
-        var kitchenGo = Obj("Kitchen_Light", root, new Vector3(-0.6f, 2.45f, 1.4f));
+        var kitchenGo = Obj("Kitchen_Light", root, new Vector3(-3.0f, 2.45f, 0.8f));
         var kl = kitchenGo.AddComponent<Light>();
-        kl.type = LightType.Point; kl.range = 3.5f; kl.intensity = 0.9f; kl.color = new Color(1f, 0.9f, 0.78f); kl.shadows = LightShadows.None;
+        kl.type = LightType.Point; kl.range = 4.5f; kl.intensity = 1.0f; kl.color = new Color(1f, 0.9f, 0.78f); kl.shadows = LightShadows.None;
+
+        // Woonkamer: de staanlamp naast Luc's leunstoel brandt (warm, zacht; de woonkamer is achtergrond)
+        var livingGo = Obj("Living_Light", root, new Vector3(3.78f, 1.45f, -0.25f));
+        var ll = livingGo.AddComponent<Light>();
+        ll.type = LightType.Point; ll.range = 4f; ll.intensity = 0.8f; ll.color = new Color(1f, 0.8f, 0.55f); ll.shadows = LightShadows.None;
         return refs;
     }
 
     private static void SetupEnvironment()
     {
+        M["Sky"].SetFloat("_Rotation", SkyRotation);
+        EditorUtility.SetDirty(M["Sky"]);
         RenderSettings.skybox = M["Sky"];
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = new Color(0.62f, 0.64f, 0.68f);
@@ -670,8 +759,10 @@ public static class IRLKitchenBuilder
         var atlas = M["M_Set_Birthday58_Atlas"]; var steel = M["M_KitchenSteel"]; var hl = M["M_Highlight"];
 
         // ---- Envelop op de koelkast ----
-        var env = Box("Envelope", p, new Vector3(1.72f, 1.42f, 1.543f), new Vector3(0.22f, 0.11f, 0.004f), atlas,
+        var fr = FridgeFrame(p);
+        var env = Box("Envelope", fr, new Vector3(0.02f, 1.42f, -0.657f), new Vector3(0.22f, 0.11f, 0.004f), atlas,
             Faces(B_WHITE, B_WHITE, B_WHITE, B_WHITE, B_WHITE, B_ENV));
+        env.transform.SetParent(p, true); // grijpbaar: niet onder het hulpframe laten hangen
         MakeDynamic(env);
         var envItem = env.AddComponent<EnvelopeItem>();
         envItem.displayName = "envelop"; envItem.useVerb = "brief lezen"; envItem.desktopHoldEuler = new Vector3(0, 0, 0);
@@ -679,12 +770,12 @@ public static class IRLKitchenBuilder
         var aura = Mesh("Envelope_Aura", env.transform, Quad(0.27f, 0.16f, FaceUV.Tiled(1)), hl, new Vector3(0, 0, 0.0015f), default, false, false);
         envItem.highlighter = AddHighlighter(env, aura);
         envItem.letterView = BuildLetter(env.transform);
-        QuadObj("Fridge_ReminderLetter", p, new Vector3(1.66f, 1.47f, 1.5476f), new Vector3(0, 0, -4), 0.24f, 0.09f, atlas, B_REMINDER);
-        Magnet(p, new Vector3(1.72f, 1.47f, 1.538f), B_RED);
+        QuadObj("Fridge_ReminderLetter", fr, new Vector3(-0.04f, 1.47f, -0.6524f), new Vector3(0, 0, -4), 0.24f, 0.09f, atlas, B_REMINDER);
+        Magnet(fr, new Vector3(0.02f, 1.47f, -0.662f), B_RED);
         refs.envelope = envItem;
 
         // ---- Aansteker op tafel ----
-        var lighter = Obj("Lighter", p, new Vector3(-0.08f, 0.766f, -0.5f), new Vector3(90, 0, 25));
+        var lighter = Obj("Lighter", p, TableC + new Vector3(-0.18f, 0.766f, -0.35f), new Vector3(90, 0, 25));
         var lb = Box("Lighter_Body", lighter.transform, Vector3.zero, new Vector3(0.024f, 0.075f, 0.012f), atlas, FaceUV.Atlas(B_RED));
         Object.DestroyImmediate(lb.GetComponent<Collider>());
         Box("Lighter_Top", lighter.transform, new Vector3(0, 0.043f, 0), new Vector3(0.024f, 0.012f, 0.012f), steel, FaceUV.Atlas(S_STEEL)).GetComponent<Collider>().enabled = false;
@@ -696,12 +787,12 @@ public static class IRLKitchenBuilder
         var li = lighter.AddComponent<LighterItem>();
         li.displayName = "aansteker"; li.flame = lflame; li.flameTip = tip.transform; li.candles = candles;
         AddGrab(lighter);
-        var lring = Mesh("Lighter_Highlight", p, Ring(0.07f, 0.085f, 32), hl, new Vector3(-0.08f, 0.763f, -0.5f), default, false, false);
+        var lring = Mesh("Lighter_Highlight", p, Ring(0.07f, 0.085f, 32), hl, TableC + new Vector3(-0.18f, 0.763f, -0.35f), default, false, false);
         li.highlighter = AddHighlighter(lighter, lring);
         refs.lighter = li;
 
         // ---- Vuilbak (keuze A) ----
-        var bin = Obj("TrashBin", p, new Vector3(-2.18f, 0, 1.3f));
+        var bin = Obj("TrashBin", p, new Vector3(-3.55f, 0, -2.05f)); // naast de koelkast, bij de achterdeur
         Cyl("Bin_Body", bin.transform, Vector3.zero, 0.14f, 0.15f, 0.5f, steel, S_STEEL, S_DARK, 24);
         Box("Bin_Pedal", bin.transform, new Vector3(0, 0.03f, -0.16f), new Vector3(0.1f, 0.015f, 0.06f), steel, FaceUV.Atlas(S_DARK));
         var hinge = Obj("Bin_LidHinge", bin.transform, new Vector3(0, 0.5f, 0.15f));
@@ -725,7 +816,7 @@ public static class IRLKitchenBuilder
         if (lucGo != null)
         {
             lucGo.name = "Luc";
-            lucGo.transform.SetPositionAndRotation(new Vector3(1.32f, 0, -0.15f), Quaternion.Euler(0, -90, 0));
+            lucGo.transform.SetPositionAndRotation(new Vector3(LucX, 0, TableC.z), Quaternion.Euler(0, -90, 0));
             // Schaal naar een realistische 1,75 m en voeten op de vloer.
             lucGo.transform.localScale = Vector3.one;
             var lb2 = new Bounds(lucGo.transform.position, Vector3.zero);
@@ -756,7 +847,7 @@ public static class IRLKitchenBuilder
         }
 
         // ---- Luc's hand (keuze B) ----
-        var give = Obj("Zone_GiveToLuc", p, new Vector3(1.0f, 1.02f, -0.15f));
+        var give = Obj("Zone_GiveToLuc", p, new Vector3(LucX - 0.32f, 1.02f, TableC.z));
         var gcol = give.AddComponent<SphereCollider>(); gcol.radius = 0.32f; gcol.isTrigger = true;
         var gsnap = Obj("Snap", give.transform, new Vector3(0.12f, -0.04f, 0.08f), new Vector3(70, -90, 0));
         var gz = give.AddComponent<DropZone>();
@@ -768,7 +859,7 @@ public static class IRLKitchenBuilder
         refs.lucZone = gz;
 
         // ---- Startpunt speler: staand achter de stoelen, kijkend naar de tafel en Luc ----
-        refs.playerStart = Obj("Player_Start", p, new Vector3(0.1f, 0f, -1.55f)).transform;
+        refs.playerStart = Obj("Player_Start", p, TableC + new Vector3(0f, 0f, -1.6f)).transform;
         return refs;
     }
 
@@ -833,7 +924,7 @@ public static class IRLKitchenBuilder
     private static GameObject BuildInfoCard(Transform root)
     {
         var canvas = WorldUI.CreateCanvas("InfoCard_Einde", root, new Vector2(1000, 560), 0.00095f);
-        canvas.transform.position = new Vector3(0.1f, 1.38f, 0.05f);
+        canvas.transform.position = TableC + new Vector3(0f, 1.38f, 0.2f);
         var teal = new Color(0.1f, 0.5f, 0.53f);
         WorldUI.AddPanel(canvas.transform, new Color(0.98f, 0.97f, 0.94f, 0.96f), Vector2.zero, Vector2.one);
         WorldUI.AddPanel(canvas.transform, teal, new Vector2(0, 0.8f), Vector2.one);
