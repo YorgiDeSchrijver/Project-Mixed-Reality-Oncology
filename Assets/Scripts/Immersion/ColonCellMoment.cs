@@ -14,13 +14,25 @@ using UnityEngine.UI;
 ///  4: door de darmwand groeien    en uitzaaien
 /// Alle uitleg staat hier (de dialoog in de darm staat uit). De vraag volgt in dezelfde omgeving, nadat alles ontdekt is. De speler kan rondlopen (thumbstick of WASD).
 /// Geen automatische camerabeweging, geen textures, instancing voor de cellen.
+/// De wereld rondom (WorldStyle) is instelbaar; kijkpunten en uitleg blijven in elke wereld hetzelfde:
+///  - Tissue: een ring van weefselcellen die opzij geduwd wordt door de groeiende tumor.
+///  - Cosmos: een sterrenhemel met een spiraal van cellen; zieke cellen breken uit hun baan.
+///  - Bloodstream: je staat in een draaiende bloedstroom; dieper drijven er kankercellen mee.
+///  - Membrane: je staat binnenin één grote cel; de wand gaat bulten en de kern zwelt.
 /// </summary>
 public class ColonCellMoment : MonoBehaviour
 {
+    // Nieuwe werelden alleen achteraan toevoegen: scènes bewaren de keuze als getal.
+    public enum WorldStyle { Tissue, Cosmos, Bloodstream, Membrane }
+
     [Header("Referenties (leeg = automatisch zoeken)")]
     public ColonStory story;
     public ColonPathRider rider;
     public ColonQuestionPanel questionPanel;
+
+    [Header("Wereld")]
+    [Tooltip("Hoe de abstracte wereld rond de poliep eruitziet")]
+    public WorldStyle worldStyle = WorldStyle.Tissue;
 
     [Header("Overgang")]
     [Tooltip("Seconden om naar donker te gaan (en weer terug)")]
@@ -592,15 +604,20 @@ public class ColonCellMoment : MonoBehaviour
             ? Mathf.Clamp(points[Cells].since / Mathf.Max(0.2f, Setting(secondsPerDivision)), 0f, maxGeneration)
             : 0f;
 
-        DrawTissue(now, progress / MaxGenerations);
+        float pressure = progress / MaxGenerations;
+        switch (worldStyle)
+        {
+            case WorldStyle.Cosmos: DrawCosmos(now, pressure); break;
+            case WorldStyle.Bloodstream: DrawBloodstream(now, pressure); DrawSpecks(now); break;
+            case WorldStyle.Membrane: DrawMembrane(now, pressure); break;
+            default: DrawTissue(now, pressure); DrawFreeCells(now); DrawSpecks(now); break;
+        }
         DrawCluster(now, disorder, maxGeneration, progress);
         DrawBehindAndLeft(now);
         DrawBase(Polyp, 0.55f, 0.45f);
         if (smallPolyp != null) DrawBase(Behind, 0.35f, 0.35f);
         DrawZoomTrail(now);
-        DrawFreeCells(now);
         DrawBuds(now, progress / Mathf.Max(1, maxGeneration));
-        DrawSpecks(now);
 
         Flush(cores, coreMesh, coreMaterial);
         Flush(membranes, cellMesh, cellMaterial);
@@ -891,6 +908,138 @@ public class ColonCellMoment : MonoBehaviour
             Vector3 position = origin + new Vector3(Mathf.Cos(angle) * ring, y * 0.7f, Mathf.Sin(angle) * ring) * distance;
             position.y += 0.08f * Mathf.Sin(now * 0.4f + i);
             Add(cores, position, 0.006f + 0.006f * Mathf.Repeat(i * 0.37f, 1f), healthy * 0.7f);
+        }
+    }
+
+    // ---------- andere werelden ----------
+    const int Stars = 260, DiscCells = 110, FlowCells = 150, DomePoints = 380, Chromatin = 14;
+
+    // Hoe ziek de wereld rondom is: hoger stadium en verder gedeelde cellen
+    float Sickness(float pressure, float stageWeight, float pressureWeight)
+        => Mathf.Clamp01((shownStage - 1) / 3f * stageWeight + pressure * pressureWeight);
+
+    Vector3 Around(float angle, float distance, float height)
+        => origin + (forwardDir * Mathf.Cos(angle) + rightDir * Mathf.Sin(angle)) * distance + Vector3.up * height;
+
+    // Cosmos: sterren ver weg en een trage spiraal van cellen onder ooghoogte. Zieke cellen breken uit hun baan.
+    void DrawCosmos(float now, float pressure)
+    {
+        float sick = Sickness(pressure, 0.6f, 0.6f);
+        var star = new Color(0.85f, 0.9f, 1f);
+
+        for (int i = 0; i < Stars; i++)
+        {
+            float hash = Mathf.Repeat(i * 0.618034f, 1f);
+            float y = 1f - 1.5f * (i + 0.5f) / Stars;            // vooral boven de horizon
+            float ring = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+            float angle = i * 2.39996f;
+            float distance = 6f + 2f * Mathf.Repeat(i * 0.377f, 1f);
+            Vector3 position = origin + new Vector3(Mathf.Cos(angle) * ring, y, Mathf.Sin(angle) * ring) * distance;
+            float twinkle = 0.7f + 0.3f * Mathf.Sin(now * (1f + 2f * hash) + i);
+            Color color = hash < sick * 0.35f ? tumour : star;
+            Add(cores, position, (0.012f + 0.012f * hash) * twinkle, color * twinkle);
+        }
+
+        for (int i = 0; i < DiscCells; i++)
+        {
+            float hash = Mathf.Repeat(i * 0.618034f + 0.3f, 1f);
+            float distance = 2.6f + 1.8f * Mathf.Repeat(i * 0.377f, 1f);
+            // drie armen; binnen sneller dan buiten, zoals een sterrenstelsel
+            float angle = (i % 3) * 2.0944f + distance * 0.9f + now * 0.05f * (3.5f / distance);
+            float height = -0.6f + 0.12f * Mathf.Sin(now * 0.4f + i);
+
+            bool rogue = hash < sick * 0.4f;
+            if (rogue)
+            {
+                angle += now * 0.15f * hash;
+                distance += 0.4f * Mathf.Sin(now * 0.7f + i);
+                height += 0.5f * Mathf.Sin(now * 0.5f + i * 1.3f);
+            }
+
+            float radius = (0.05f + 0.06f * hash) * (rogue ? 1.4f : 1f);
+            Color color = rogue ? tumour : healthy * 0.8f;
+            color.a = 0.9f;
+            Vector3 position = Around(angle, distance, height);
+            Add(membranes, position, radius, color);
+            Add(cores, position, radius * (rogue ? 0.5f : 0.3f), rogue ? tumourCore : healthyCore);
+        }
+    }
+
+    // Bloodstream: bloedcellen draaien in een stroom rond de speler. Vanaf stadium 3 drijven er kankercellen mee.
+    void DrawBloodstream(float now, float pressure)
+    {
+        float speed = 0.1f + 0.06f * shownStage;
+        float tumourShare = shownStage >= 4 ? 0.12f + 0.25f * pressure : shownStage == 3 ? 0.1f * pressure : 0f;
+        var blood = new Color(0.8f, 0.2f, 0.16f);
+        var white = new Color(0.95f, 0.92f, 0.88f);
+
+        for (int i = 0; i < FlowCells; i++)
+        {
+            float hash = Mathf.Repeat(i * 0.618034f, 1f);
+            float distance = 3f + 1.6f * Mathf.Repeat(i * 0.377f + 0.1f, 1f);
+            float height = -1.2f + 3.2f * Mathf.Repeat(i * 0.7548f, 1f);
+            float angle = i * 2.39996f + now * speed * (3.5f / distance);
+            Vector3 position = Around(angle, distance, height + 0.05f * Mathf.Sin(now * 2f + i));
+
+            if (hash < tumourShare)
+            {
+                float radius = 0.09f * (1f + 0.1f * Mathf.Sin(now * 3f + i));
+                Color color = tumour;
+                color.a = 1f;
+                Add(membranes, position, radius, color);
+                Add(cores, position, radius * 0.55f, tumourCore);
+            }
+            else if (hash > 0.94f)
+            {
+                Color color = white;
+                color.a = 0.85f;
+                Add(membranes, position, 0.075f, color);   // een witte bloedcel
+            }
+            else
+            {
+                // rode bloedcel: een plat schijfje
+                float size = 0.06f + 0.015f * hash;
+                Color color = blood * (0.75f + 0.25f * hash);
+                color.a = 0.95f;
+                AddScaled(membranes, position, new Vector3(size, size * 0.4f, size), color);
+            }
+        }
+    }
+
+    // Membrane: de speler staat binnenin één cel. De wand ademt, krijgt bulten en de kern boven je zwelt.
+    void DrawMembrane(float now, float pressure)
+    {
+        float sick = Sickness(pressure, 0.7f, 0.5f);
+        const float Radius = 4.2f;
+
+        for (int i = 0; i < DomePoints; i++)
+        {
+            float y = 0.95f - 1.4f * (i + 0.5f) / DomePoints;   // van bijna recht boven tot iets onder de voeten
+            float ring = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+            float angle = i * 2.39996f;
+            var dir = new Vector3(Mathf.Cos(angle) * ring, y, Mathf.Sin(angle) * ring);
+
+            float bump = Mathf.PerlinNoise(dir.x * 2.2f + 10f, dir.z * 2.2f + dir.y * 1.7f + now * 0.05f);
+            bump = Mathf.SmoothStep(0f, 1f, (bump - 0.45f) * 2.5f) * sick;
+            float breathe = 1f + 0.03f * Mathf.Sin(now * 0.8f + dir.y * 4f);
+            Vector3 position = origin + dir * (Radius * breathe + bump * 1.1f);
+
+            Color color = Color.Lerp(healthy, tumour, Mathf.Clamp01(bump * 1.5f)) * 0.75f;
+            Add(cores, position, 0.05f + 0.04f * bump, color);
+        }
+
+        // de kern: bij kankercellen groot en onrustig
+        Vector3 nucleus = origin + Vector3.up * 2.8f;
+        float size = (0.45f + 0.3f * sick) * (1f + 0.04f * Mathf.Sin(now * 1.1f));
+        Color shell = Color.Lerp(healthyCore, tumourCore, sick);
+        shell.a = 0.6f;
+        Add(membranes, nucleus, size, shell);
+        for (int i = 0; i < Chromatin; i++)
+        {
+            float a = i * 2.39996f + now * (0.2f + 0.6f * sick);
+            float h = Mathf.Sin(i * 1.7f + now * 0.3f);
+            Vector3 position = nucleus + new Vector3(Mathf.Cos(a), h * 0.6f, Mathf.Sin(a)) * size * 0.55f;
+            Add(cores, position, 0.03f + 0.02f * sick, Color.Lerp(firstCell, tumour, sick));
         }
     }
 
