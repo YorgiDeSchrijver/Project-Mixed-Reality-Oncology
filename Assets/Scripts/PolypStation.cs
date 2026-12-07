@@ -3,10 +3,12 @@ using UnityEngine.Events;
 
 /// <summary>
 /// Eén station langs de darm met een poliep in één van de 4 stages.
-/// Doet drie dingen:
+/// Doet vier dingen:
 ///  1. toont het model alleen als de speler dichtbij is (zuinig op de Quest),
 ///  2. vuurt events af als je nadert, aankomt en eraan blijft kijken,
-///  3. speelt (optioneel) de uitleg af: audio en/of ondertitel.
+///  3. speelt (optioneel) de uitleg af: audio en/of ondertitel,
+///  4. laat de poliep gloeien tot je hem bekeken hebt, zodat je weet waar je naartoe moet kijken.
+///     De gloed klopt sneller en feller terwijl je kijkt, en dooft uit zodra het moment start.
 /// Wordt meestal automatisch aangemaakt door PolypStations.
 /// </summary>
 public class PolypStation : MonoBehaviour
@@ -43,6 +45,13 @@ public class PolypStation : MonoBehaviour
     [Tooltip("Krijgt de infoText mee, bv. koppelen aan TMP_Text.SetText")]
     public UnityEvent<string> onInfoText;
 
+    [Header("Gloed (lokt de blik)")]
+    [Tooltip("Een zachte, kloppende gloed rond de poliep tot je hem bekeken hebt")]
+    public bool glow = true;
+    public Color glowColor = new Color(1f, 0.78f, 0.4f, 1f);
+    [Tooltip("Grootte van de gloed ten opzichte van de poliep")]
+    public float glowScale = 1.5f;
+
     [Header("Events")]
     public UnityEvent onApproach;
     public UnityEvent onArrive;
@@ -52,8 +61,13 @@ public class PolypStation : MonoBehaviour
     float stationDistance;
     bool distanceKnown;
     bool approached, arrived, inspected;
+    bool everInspected;          // na de eerste keer bekijken gloeit hij niet meer
     float gazeTimer;
     Vector3 gazeLocal;
+    Transform halo;
+    Material haloMaterial;
+    float haloSize, haloFade;
+    static readonly int ColorId = Shader.PropertyToID("_Color");
 
     public float StationDistance => stationDistance;
 
@@ -71,8 +85,54 @@ public class PolypStation : MonoBehaviour
                 Bounds b = rs[0].bounds;
                 for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
                 gazeLocal = transform.InverseTransformPoint(b.center);
+                if (glow) CreateHalo(b);
             }
         }
+    }
+
+    // Doorschijnende bol met een gloeiende rand (zelfde shader als de cellen; geen textures, geen lampen)
+    void CreateHalo(Bounds b)
+    {
+        var shader = Resources.Load<Shader>("ColonCell");
+        if (shader == null) return;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "PoliepGloed";
+        Destroy(go.GetComponent<Collider>());
+        halo = go.transform;
+        halo.SetParent(transform, true);   // niet onder het model: dat wordt verborgen en nagebootst in het poliep-moment
+        halo.position = b.center;
+        haloSize = Mathf.Max(b.size.x, b.size.y, b.size.z) * glowScale;
+        halo.localScale = Vector3.one * haloSize / Mathf.Max(1e-4f, transform.lossyScale.x);
+        haloMaterial = new Material(shader);
+        haloMaterial.SetFloat("_Wobble", 0.03f);
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = haloMaterial;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.SetActive(false);
+    }
+
+    void UpdateHalo(bool visible)
+    {
+        if (halo == null) return;
+        // zacht in- en uitfaden; na het bekijken dooft hij uit
+        haloFade = Mathf.MoveTowards(haloFade, visible && !everInspected ? 1f : 0f, Time.deltaTime * 1.5f);
+        bool on = haloFade > 0.001f;
+        if (halo.gameObject.activeSelf != on) halo.gameObject.SetActive(on);
+        if (!on) return;
+
+        // klopt rustig; terwijl je kijkt sneller en feller, als teken dat het werkt
+        float looking = gazeSeconds > 0f ? Mathf.Clamp01(gazeTimer / gazeSeconds) : 0f;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (2.2f + 5f * looking));
+        Color c = glowColor;
+        c.a = haloFade * (0.45f + 0.35f * pulse + 0.4f * looking);
+        haloMaterial.SetColor(ColorId, c);
+        halo.localScale = Vector3.one * haloSize * (1f + 0.07f * pulse - 0.12f * looking) / Mathf.Max(1e-4f, transform.lossyScale.x);
+    }
+
+    void OnDestroy()
+    {
+        if (haloMaterial != null) Destroy(haloMaterial);
     }
 
     void Update()
@@ -93,6 +153,7 @@ public class PolypStation : MonoBehaviour
             bool show = delta <= showDistance;
             if (modelRoot.gameObject.activeSelf != show) modelRoot.gameObject.SetActive(show);
         }
+        UpdateHalo(modelRoot == null || modelRoot.gameObject.activeSelf);
 
         if (!approached && delta <= approachDistance) { approached = true; onApproach?.Invoke(); }
 
@@ -133,6 +194,7 @@ public class PolypStation : MonoBehaviour
     void Inspect()
     {
         inspected = true;
+        everInspected = true;
         onInspected?.Invoke();
         if (playInfoOn == PlayInfoOn.Inspected) PlayInfo();
     }

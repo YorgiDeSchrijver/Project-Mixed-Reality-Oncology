@@ -5,8 +5,9 @@ Leest de regels rechtstreeks uit de C#-bronnen (DialogueManager, KitchenTimelaps
 ColonTransition, ColonCellMoment) en schrijft per regel  Assets/Resources/Voices/Dlg_xxxxxxxx.mp3,
 met xxxxxxxx = eerste 8 tekens van MD5("Spreker|tekst")  (zelfde sleutel als VoiceLibrary.cs).
 "Jij"-regels krijgen bewust geen stem (dat zijn de woorden van de speler).
-Van de darm-scènes doet het alleen de verteller in het poliep-moment (ColonCellMoment): de Narrate("...")-zinnen
-en de uitleg bij de kijkpunten (regeleinden worden spaties, net als ColonCellMoment.Spoken).
+Van de darm-scènes doet het alleen de verteller in het poliep-moment (ColonCellMoment): de Narrate("...")-zinnen,
+de uitleg bij de kijkpunten (regeleinden worden spaties, net als ColonCellMoment.Spoken) en de extra uitleg
+in DefaultExtras.
 
 Gebruik (vanuit de map Project/Oncologie):
     python -m pip install --user edge-tts
@@ -71,7 +72,10 @@ def collect():
             lines.append((k, speaker, text, rel))
 
     src = open(os.path.join(ROOT, CELL_MOMENT), encoding="utf-8").read()
-    for block in re.finditer(r'explanations\s*=\s*new\[\]\s*\{(.*?)\}', src, re.S):
+    blocks = list(re.finditer(r'explanations\s*=\s*new\[\]\s*\{(.*?)\}', src, re.S))
+    # extra uitleg die alleen de verteller geeft (DefaultExtras)
+    blocks += list(re.finditer(r'DefaultExtras\s*=\s*\{(.*?)\};', src, re.S))
+    for block in blocks:
         for m in re.finditer(STR, block.group(1)):
             text = unescape(m.group(1)).replace("\n", " ").strip()
             k = key("Verteller", text)

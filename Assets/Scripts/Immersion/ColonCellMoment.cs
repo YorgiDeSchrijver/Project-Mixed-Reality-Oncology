@@ -279,17 +279,82 @@ public class ColonCellMoment : MonoBehaviour
     // De uitleg bij een kijkpunt staat op twee regels; voorlezen als één zin
     static string Spoken(string text) => string.IsNullOrEmpty(text) ? "" : text.Replace("\n", " ").Trim();
 
-    // Eén zin die zegt waar je bent, per wereld
+    bool worldIntroDone;   // de uitleg over de wereld alleen bij de eerste poliep
+
+    // Bij het binnengaan: de eerste keer zeggen waar je bent, daarna per stadium iets anders
     void NarrateWorld()
     {
-        switch (worldStyle)
+        if (!worldIntroDone)
         {
-            case WorldStyle.Cosmos: Narrate("Zo klein zijn cellen: hier lijkt elke cel een ster."); break;
-            case WorldStyle.Bloodstream: Narrate("Je staat nu in het bloed dat langs de darm stroomt."); break;
-            case WorldStyle.Membrane: Narrate("Je staat nu binnenin één cel van de darmwand."); break;
-            default: Narrate("We zoomen in op de darmwand, duizenden keren vergroot. Elk putje is een crypte vol cellen."); break;
+            worldIntroDone = true;
+            switch (worldStyle)
+            {
+                case WorldStyle.Cosmos: Narrate("Zo klein zijn cellen: hier lijkt elke cel een ster."); break;
+                case WorldStyle.Bloodstream: Narrate("Je staat nu in het bloed dat langs de darm stroomt."); break;
+                case WorldStyle.Membrane: Narrate("Je staat nu binnenin één cel van de darmwand."); break;
+                default: Narrate("We zoomen in op de darmwand, duizenden keren vergroot. Elk putje is een crypte vol cellen."); break;
+            }
         }
-        Narrate("Kijk rond. Er zijn vier dingen te ontdekken.");
+        switch (shownStage)
+        {
+            case 1: Narrate("Kijk rond. Er zijn vier dingen te ontdekken."); break;
+            case 2: Narrate("Een volgende poliep, een stuk groter dan de vorige. Kijk wat er veranderd is."); break;
+            case 3: Narrate("Deze poliep is gevaarlijker geworden. Kijk goed rond."); break;
+            default: Narrate("Dit is geen poliep meer, maar een tumor. Kijk wat hij met de darm doet."); break;
+        }
+    }
+
+    // Als alles ontdekt is: per stadium een andere afsluiter
+    void NarrateDone()
+    {
+        switch (shownStage)
+        {
+            case 1: Narrate("Je hebt alles ontdekt. Tijd voor een vraag."); break;
+            case 2: Narrate("Goed gezien. De dokter heeft een vraag voor je."); break;
+            case 3: Narrate("Dat was alles hier. Wat denk jij?"); break;
+            default: Narrate("Je hebt alles gezien. Nog één vraag."); break;
+        }
+    }
+
+    // Extra uitleg die de verteller na de tekst van een kijkpunt geeft (niet op het scherm).
+    // Volgorde per stadium zoals de kijkpunten: vooraan (poliep), rechts (cellen), achter, links.
+    // Inhoud nog te laten nalezen door de studenten geneeskunde/verpleegkunde, net als de vragen.
+    static readonly string[][] DefaultExtras =
+    {
+        new[]
+        {
+            "De meeste poliepen blijven onschuldig. Maar sommige groeien in tien jaar of langer uit tot kanker.",
+            "Bij elke deling kan er een klein foutje bijkomen. Zo ontspoort een cel stap voor stap.",
+            "Daarom is wachten op klachten geen goed idee. Bij dikkedarmkanker merk je in het begin vaak niets.",
+            "Een gezonde cel heeft een rem. Bij een poliep begint die rem te haperen."
+        },
+        new[]
+        {
+            "Hoe groter een poliep, hoe groter de kans dat er kwaadaardige cellen in ontstaan.",
+            "Roken, veel rood vlees en weinig bewegen maken de kans op darmkanker groter.",
+            "Dat bloed zit verstopt in de stoelgang. Daarom kun je het niet zelf zien.",
+            "In Vlaanderen krijg je tussen vijftig en vierenzeventig jaar om de twee jaar gratis zo'n test thuisgestuurd."
+        },
+        new[]
+        {
+            "Toch is het nog niet te laat. Vindt de arts de poliep nu, dan kan hij hem meestal meteen weghalen.",
+            "Kankercellen luisteren niet meer naar het signaal om te stoppen met delen.",
+            "Een coloscopie is een onderzoek met een dunne camera. Vaak krijg je een roesje en voel je er weinig van.",
+            "Het weggenomen weefsel wordt onder de microscoop bekeken. Zo weet de arts zeker wat het was."
+        },
+        new[]
+        {
+            "Hoe vroeger kanker ontdekt wordt, hoe groter de kans op genezing.",
+            "Een tumor maakt zelfs eigen bloedvaten aan, zodat hij kan blijven groeien.",
+            "Groeit de tumor door de darmwand, dan wordt de behandeling zwaarder: meestal een operatie, soms ook chemotherapie.",
+            "Dikkedarmkanker zaait het vaakst uit naar de lever en de longen."
+        }
+    };
+
+    string Extra(int point)
+    {
+        int s = Mathf.Clamp(shownStage - 1, 0, DefaultExtras.Length - 1);
+        return point >= 0 && point < DefaultExtras[s].Length ? DefaultExtras[s][point] : "";
     }
 
     void Awake()
@@ -638,8 +703,10 @@ public class ColonCellMoment : MonoBehaviour
             found++;
             p.body.text = Texts.explanations[System.Array.IndexOf(points, p)];
             UpdateHud();
+            // eerst de tekst op het kijkpunt, dan iets extra dat alleen de verteller vertelt
             Narrate(Spoken(p.body.text));
-            if (found == PointCount) Narrate("Je hebt alles ontdekt. Tijd voor een vraag.");
+            Narrate(Extra(System.Array.IndexOf(points, p)));
+            if (found == PointCount) NarrateDone();
         }
 
         hud.gameObject.SetActive(!asking);
