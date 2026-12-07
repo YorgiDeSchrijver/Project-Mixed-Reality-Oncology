@@ -34,7 +34,40 @@ namespace Oncologie.Dialogue
 
             if (canvasGroup == null) canvasGroup = GetComponent<CanvasGroup>();
             if (canvasGroup != null) canvasGroup.alpha = 0f;
+
+            EnsurePaperView();
         }
+
+        /// <summary>
+        /// Overal dezelfde (papieren) ondertitel als in de keuken: scènes zonder SubtitleView op het canvas
+        /// (bv. de darm-scènes) krijgen er automatisch een met de standaardstijl.
+        /// </summary>
+        private void EnsurePaperView()
+        {
+            if (GetComponentInParent<Oncologie.UI.SubtitleView>(true) != null) return;
+            var canvas = GetComponentInParent<Canvas>(true);
+            var host = canvas != null ? canvas.rootCanvas.gameObject : gameObject;
+
+            // Zelfde maat en plaats als het keuken-canvas (IRL_Kitchen), zodat het papiertje er identiek uitziet
+            host.transform.localScale = Vector3.one * KitchenCanvasScale;
+            var panel = host.transform.Find("Subtitle_Panel") as RectTransform;
+            if (panel != null)
+            {
+                panel.anchorMin = KitchenPanelMin;
+                panel.anchorMax = KitchenPanelMax;
+            }
+            var follower = host.GetComponent<VRSubtitleFollower>();
+            if (follower != null) follower.SetPlacement(KitchenDistance, KitchenHeightBelowEyes);
+
+            host.AddComponent<Oncologie.UI.SubtitleView>();
+        }
+
+        // Waarden van het Dialogue_Canvas in IRL_Kitchen
+        private const float KitchenCanvasScale = 0.0018f;
+        private static readonly Vector2 KitchenPanelMin = new Vector2(0.15f, 0.04f);
+        private static readonly Vector2 KitchenPanelMax = new Vector2(0.85f, 0.16f);
+        private const float KitchenDistance = 1.75f;
+        private const float KitchenHeightBelowEyes = -0.66f;
 
         public void DisplayLine(DialogueLine line)
         {

@@ -47,6 +47,13 @@ namespace Oncologie.Dialogue
             }
         }
 
+        /// <summary>Afstand en hoogte t.o.v. de ogen instellen (bv. om een scène de keuken-plaatsing te geven).</summary>
+        public void SetPlacement(float newDistance, float newPanelHeightBelowEyes)
+        {
+            distance = newDistance;
+            panelHeightBelowEyes = newPanelHeightBelowEyes;
+        }
+
         private void FindCamera()
         {
             if (Camera.main != null) _camTransform = Camera.main.transform;

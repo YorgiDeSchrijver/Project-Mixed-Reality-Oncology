@@ -9,8 +9,8 @@ namespace Oncologie.UI
     /// De "papieren" ondertitel: een gescheurd papiertje met een gekleurd plakbandje per spreker,
     /// de zin wordt getypt en het papiertje kantelt telkens een beetje anders. Voelt handgemaakt i.p.v. strak.
     ///
-    /// Opt-in: zet deze component op het ondertitel-canvas (Dialogue_Canvas). SubtitleUI geeft dan zijn regels
-    /// hierdoor door; zonder deze component blijft de oude weergave (bv. in de darm-scènes) ongewijzigd.
+    /// Staat op het ondertitel-canvas (Dialogue_Canvas); SubtitleUI geeft zijn regels hierdoor door. Ontbreekt hij
+    /// (bv. in de darm-scènes), dan voegt SubtitleUI hem zelf toe met de standaardstijl: overal hetzelfde papiertje.
     /// Alle kleuren/maten staan in een SubtitleStyle-asset.
     /// </summary>
     [DisallowMultipleComponent]

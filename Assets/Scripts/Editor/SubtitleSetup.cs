@@ -8,7 +8,7 @@ using UnityEngine;
 /// Zet SubtitleView op het ondertitel-canvas (Dialogue_Canvas) van de OPEN scène en koppelt de stijl
 /// (Assets/Settings/SubtitleStyle.asset, wordt aangemaakt als hij niet bestaat).
 /// Doe dit in IRL_Kitchen en bouw daarna de tijdsprong en de zwarte kamer opnieuw: die kopiëren het canvas.
-/// De darm-scènes krijgen dit niet: daar blijft de oorspronkelijke weergave.
+/// Scènes zonder SubtitleView (bv. de darm) krijgen at runtime automatisch de standaardstijl via SubtitleUI.
 /// </summary>
 public static class SubtitleSetup
 {
