@@ -2776,6 +2776,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Oncologie.Dialogue.DialogueManager
   voiceAudioSource: {fileID: 0}
+  playVoice: 0
   useScriptLines: 0
   sequences:
   - sequenceKey: Darm_Intro

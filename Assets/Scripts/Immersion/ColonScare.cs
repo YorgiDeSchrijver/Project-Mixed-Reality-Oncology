@@ -4,7 +4,8 @@ using UnityEngine.XR;
 
 /// <summary>
 /// Maakt de darm echt beklemmend, zodat de speler afgeschrikt wordt door wat kanker met een lichaam doet.
-/// Alles volgt ColonDisease.Severity (hoe dicht bij hoe zieke plek), dus gezond blijft rustig:
+/// Licht en mist volgen hoe ver de speler in de darm zit (ColonPathRider.Progress01), los van de poliepen.
+/// Geluid en schrikmoment volgen ColonDisease.Severity (hoe dicht bij hoe zieke plek):
 ///  - licht: de omgeving wordt donkerder en roder, met trage, onregelmatige uitval (geen strobe),
 ///  - zicht: dichte rode mist die de verte opslokt,
 ///  - geluid: een laag, dissonant gedreun dat aanzwelt met de ernst,
@@ -20,16 +21,18 @@ public class ColonScare : MonoBehaviour
     public ColonDisease disease;
 
     [Header("Licht en zicht")]
-    [Tooltip("Omgevingslicht bij severity 1 ten opzichte van normaal (0.25 = een kwart)")]
+    [Tooltip("Omgevingslicht aan het einde van de darm ten opzichte van normaal (0.25 = een kwart)")]
     [Range(0.05f, 1f)] public float darkestLight = 0.25f;
-    [Tooltip("Kleur van de mist bij een zieke plek")]
+    [Tooltip("Kleur van de mist dieper in de darm")]
     public Color fogColor = new Color(0.16f, 0.025f, 0.03f);
-    [Tooltip("Dichtheid van de mist bij severity 1 (exponentieel kwadratisch)")]
+    [Tooltip("Dichtheid van de mist aan het einde van de darm (exponentieel kwadratisch)")]
     public float fogDensityMax = 0.16f;
-    [Tooltip("Hoeveel het licht onregelmatig wegzakt bij severity 1 (0..1). Traag en zacht, nooit sneller dan ~2x per seconde.")]
+    [Tooltip("Hoeveel het licht onregelmatig wegzakt aan het einde van de darm (0..1). Traag en zacht, nooit sneller dan ~2x per seconde.")]
     [Range(0f, 0.6f)] public float flickerDepth = 0.35f;
-    [Tooltip("Vanaf deze severity begint het licht te haperen")]
+    [Tooltip("Vanaf dit punt van de darm (0..1) begint het licht te haperen")]
     [Range(0f, 1f)] public float flickerFrom = 0.4f;
+    [Tooltip("Hoe snel licht en mist meeveranderen (per seconde). Laag = rustig.")]
+    public float darkenSpeed = 0.15f;
 
     [Header("Geluid")]
     [Tooltip("Eigen dreun (loopt oneindig). Leeg = procedureel geluid.")]
@@ -57,6 +60,7 @@ public class ColonScare : MonoBehaviour
     bool captured;
     bool ownsDrone, ownsStinger;
     float noiseSeed;
+    float depth;   // 0 = begin van de darm, 1 = einde (gedempt)
     PolypStation[] hooked = new PolypStation[0];
     readonly System.Collections.Generic.HashSet<PolypStation> fired = new System.Collections.Generic.HashSet<PolypStation>();
 
@@ -117,25 +121,30 @@ public class ColonScare : MonoBehaviour
         float s = disease != null ? disease.Severity : 0f;
         float k = Mathf.SmoothStep(0f, 1f, s);
 
+        ColonPathRider rider = disease != null ? disease.rider : null;
+        float progress = rider != null && rider.Ready ? rider.Progress01 : 0f;
+        depth = Mathf.MoveTowards(depth, progress, darkenSpeed * Time.deltaTime);
+        float dk = Mathf.SmoothStep(0f, 1f, depth);
+
         // trage ruis (~0.5 Hz) die soms diep wegzakt: het licht "hapert", zonder te flitsen
         float flick = 0f;
-        if (s > flickerFrom)
+        if (depth > flickerFrom)
         {
-            float amount = Mathf.InverseLerp(flickerFrom, 1f, s) * flickerDepth;
+            float amount = Mathf.InverseLerp(flickerFrom, 1f, depth) * flickerDepth;
             float n = Mathf.PerlinNoise(noiseSeed, Time.time * 0.9f);
             flick = amount * Mathf.SmoothStep(0.55f, 0.9f, n);
         }
-        float light = Mathf.Lerp(1f, darkestLight, k) * (1f - flick);
+        float light = Mathf.Lerp(1f, darkestLight, dk) * (1f - flick);
 
         if (ambientMode == AmbientMode.Skybox) RenderSettings.ambientIntensity = baseIntensity * light;
         else RenderSettings.ambientLight = baseAmbient * light;
 
-        if (k > 0.01f)
+        if (dk > 0.01f)
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Color.Lerp(baseFog ? baseFogColor : fogColor, fogColor, k);
-            RenderSettings.fogDensity = Mathf.Lerp(baseFog ? baseFogDensity : 0f, fogDensityMax, k);
+            RenderSettings.fogColor = Color.Lerp(baseFog ? baseFogColor : fogColor, fogColor, dk);
+            RenderSettings.fogDensity = Mathf.Lerp(baseFog ? baseFogDensity : 0f, fogDensityMax, dk);
         }
         else
         {

@@ -57,6 +57,10 @@ public class ColonStory : MonoBehaviour
         "Fout antwoorden is niet erg: je krijgt altijd uitleg.\n\n" +
         "Probeer het nu met de knop onderaan.";
 
+    [Header("Dialoog")]
+    [Tooltip("Uit = geen gesproken tekst of ondertitels in de darm (bv. als de uitleg elders gegeven wordt). Vragen blijven werken.")]
+    public bool playDialogue = true;
+
     [Header("Poliepen")]
     public List<StationLine> stations = new List<StationLine>
     {
@@ -77,6 +81,9 @@ public class ColonStory : MonoBehaviour
     [Header("Events")]
     public UnityEvent<string> onStoryStarted;
     public UnityEvent<string> onStoryFinished;
+
+    /// <summary>Optioneel: zolang dit true geeft, gaat het verhaal na de dialoog nog niet verder (de vraag wacht).</summary>
+    public System.Func<bool> holdQuestion;
 
     readonly Queue<string> queue = new Queue<string>();
     readonly HashSet<string> played = new HashSet<string>();
@@ -190,13 +197,18 @@ public class ColonStory : MonoBehaviour
             }
 
             var dm = DialogueManager.Instance;
-            if (dm == null) break;
+            if (playDialogue && dm == null) break;
 
             onStoryStarted?.Invoke(key);
 
-            bool done = false;
-            dm.PlaySequence(key, () => done = true);
-            while (!done) yield return null;
+            if (playDialogue)
+            {
+                bool done = false;
+                dm.PlaySequence(key, () => done = true);
+                while (!done) yield return null;
+            }
+
+            while (holdQuestion != null && holdQuestion()) yield return null;
 
             // daarna (optioneel) een leervraag; de speler blijft staan tot hij 'Verder' kiest
             var q = QuestionForKey(key);
