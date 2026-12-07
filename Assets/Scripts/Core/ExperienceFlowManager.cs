@@ -113,6 +113,10 @@ namespace Oncologie.Core
                 SceneFlow.ConsumeReturn();
                 _mainRoutine = StartCoroutine(OutroFlow(choice));
             }
+            else if (SceneFlow.SecondChance)
+            {
+                _mainRoutine = StartCoroutine(SecondChanceFlow());
+            }
             else
             {
                 _mainRoutine = StartCoroutine(IntroFlow());
@@ -179,6 +183,7 @@ namespace Oncologie.Core
             HintDisplay.Show(VR
                 ? "Ga naar de koelkast en grijp de envelop."
                 : "Loop naar de koelkast (WASD) en klik op de envelop.");
+            if (envelope != null) Oncologie.UI.LookHint.Show(envelope.transform);
 
             t = 0; reminded = false;
             while (envelope != null && !envelope.HasBeenGrabbed)
@@ -198,6 +203,7 @@ namespace Oncologie.Core
             }
 
             // --- Envelop vast: keuze maken ---
+            Oncologie.UI.LookHint.Hide();
             if (lucZone != null) lucZone.Armed = true;
             if (trashZone != null) trashZone.Armed = true;
             HintDisplay.Show(VR
@@ -233,7 +239,12 @@ namespace Oncologie.Core
         {
             if (currentState == ExperienceState.Choice || currentState == ExperienceState.TransitionToColon) return;
             if (_mainRoutine != null) StopCoroutine(_mainRoutine);
-            _mainRoutine = StartCoroutine(ChoiceFlow(choice, choice == ScreeningChoice.InsistedKeys ? "Keuze_B_Aandringen" : "Keuze_A_Negeren"));
+            Oncologie.UI.LookHint.Hide();
+            string seq;
+            if (SceneFlow.SecondChance) seq = "Keuze_B_Tweede";                  // tweede kans: Luc doet de test
+            else if (choice == ScreeningChoice.InsistedKeys) { seq = "Keuze_B_Uitstel"; choice = ScreeningChoice.IgnoredTrash; } // eerste keer: "later" = nooit
+            else seq = "Keuze_A_Negeren";
+            _mainRoutine = StartCoroutine(ChoiceFlow(choice, seq));
         }
 
         private IEnumerator ChoiceFlow(ScreeningChoice choice, string sequence)
@@ -249,7 +260,16 @@ namespace Oncologie.Core
 
             yield return Seq(sequence);
             yield return new WaitForSeconds(0.6f);
-            GoToColon();
+            if (SceneFlow.SecondChance)
+            {
+                // Samen de test doen aan tafel, dan (zonder tweede darmrit) de jaren door met de goede afloop
+                yield return Seq("Test_Intro");
+                yield return TestKitActivity.Play(this, KitSpot(out var toPlayer), toPlayer);
+                yield return new WaitForSeconds(0.8f);
+                yield return ScreenFader.Instance.Fade(1f, 2f, new Color(1f, 0.95f, 0.85f));
+                SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
+            }
+            else GoToColon();
         }
 
         // =====================================================================
@@ -295,9 +315,17 @@ namespace Oncologie.Core
             yield return new WaitForSeconds(good ? 0.5f : 2.5f); // in het slechte einde: eerst de stilte laten spreken
             yield return Seq(good ? "Einde_Goed" : "Einde_Slecht");
 
-            if (infoCard != null) infoCard.SetActive(true);
+            if (good)
+            {
+                // Het slotkaartje met de echte feiten (i.p.v. het infokaartje)
+                var cam = WorldUI.MainCamera();
+                if (cam != null) Oncologie.UI.EndCard.Show(cam.transform);
+                yield return new WaitForSeconds(6f);
+            }
+            else if (infoCard != null) infoCard.SetActive(true);
             if (rewindClock != null) rewindClock.SetClickable(true);
             if (rewindClockHighlight != null) rewindClockHighlight.Set(true);
+            if (rewindClock != null) Oncologie.UI.LookHint.Show(rewindClock.transform, 0f, "klok");
             HintDisplay.Show(good
                 ? (VR ? "Grijp de klok aan de muur om het verhaal opnieuw te beleven." : "Klik op de klok aan de muur om het verhaal opnieuw te beleven.")
                 : (VR ? "Grijp de klok aan de muur om de tijd terug te draaien en opnieuw te kiezen." : "Klik op de klok aan de muur om de tijd terug te draaien en opnieuw te kiezen."));
@@ -315,11 +343,80 @@ namespace Oncologie.Core
         private IEnumerator RewindRoutine()
         {
             HintDisplay.Hide();
+            Oncologie.UI.LookHint.Hide();
             if (rewindClock != null) rewindClock.SetClickable(false);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayWhoosh();
-            yield return ScreenFader.Instance.Fade(1f, 1.2f, Color.white);
+            bool toVoid = playerChoice != ScreeningChoice.InsistedKeys && !SceneFlow.SecondChance;
+            yield return ScreenFader.Instance.Fade(1f, 1.2f, toVoid ? Color.black : Color.white);
+            if (toVoid)
+            {
+                // Slecht einde: de klok brengt je naar de zwarte kamer, die je terug naar de envelop leidt
+                SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Rewind, ScreeningChoice.IgnoredTrash);
+                yield break;
+            }
             SceneFlow.ResetSession();
             SceneFlow.ReloadIrl();
+        }
+
+        /// <summary>Plek op tafel voor de test: het stuk tafel tussen Luc en de speler.</summary>
+        private Vector3 KitSpot(out Vector3 towardPlayer)
+        {
+            var cam = WorldUI.MainCamera();
+            Vector3 player = cam != null ? cam.transform.position : new Vector3(0.1f, 1.6f, -1.55f);
+            var top = GameObject.Find("Table_Top");
+            Bounds b = top != null && top.GetComponent<Renderer>() != null ? top.GetComponent<Renderer>().bounds
+                                                                               : new Bounds(new Vector3(0.1f, 0.76f, -0.15f), new Vector3(1.4f, 0.02f, 0.9f));
+            Vector3 p = b.ClosestPoint(new Vector3(player.x, b.max.y, player.z));
+            p = Vector3.MoveTowards(p, new Vector3(b.center.x, b.max.y, b.center.z), 0.25f); // iets van de rand af
+            p.y = b.max.y + 0.001f;
+            towardPlayer = player - p;
+            return p;
+        }
+
+        // =====================================================================
+        // TWEEDE KANS: terug op de verjaardag, meteen bij de envelop
+        // =====================================================================
+
+        private IEnumerator SecondChanceFlow()
+        {
+            SetState(ExperienceState.Envelope);
+            ApplySet(birthday: true, grey: false, future: false);
+            SetDaylight(true);
+            if (candles != null) candles.LightAll();
+            if (lighter != null) { lighter.SetInteractable(false); lighter.ShowHint(false); }
+            if (rewindClock != null) rewindClock.SetClickable(false);
+            if (infoCard != null) infoCard.SetActive(false);
+            if (marcCard != null) marcCard.armed = false;
+            if (envelope != null) envelope.SetInteractable(false);
+            if (trashZone != null) trashZone.Armed = false;
+
+            ScreenFader.Instance.SetImmediate(1f, Color.white);
+            yield return new WaitForSeconds(0.3f);
+            yield return ScreenFader.Instance.Fade(0f, 2.5f, Color.white);
+            yield return Seq("Tweede_Kans");
+
+            if (envelope != null) { envelope.SetInteractable(true); envelope.ShowHint(true); Oncologie.UI.LookHint.Show(envelope.transform); }
+            HintDisplay.Show(VR ? "Ga naar de koelkast en grijp de envelop." : "Loop naar de koelkast (WASD) en klik op de envelop.");
+            float t = 0f; bool reminded = false;
+            while (envelope != null && !envelope.HasBeenGrabbed)
+            {
+                t += Time.deltaTime;
+                if (!reminded && t > envelopeReminderAfter) { reminded = true; Say("Envelop_Herinnering"); }
+                if (t > envelopeFallbackAfter && lucZone != null) { envelope.DeliverTo(lucZone); yield break; }
+                yield return null;
+            }
+
+            // Envelop vast: alleen Luc's hand telt nu
+            if (lucZone != null) { lucZone.Armed = true; Oncologie.UI.LookHint.Show(lucZone.transform, 0f, "Luc"); }
+            HintDisplay.Show(VR ? "Geef de envelop aan Luc: houd hem bij zijn hand." : "Houd de envelop bij Luc's hand om hem te geven.");
+            t = 0f;
+            while (envelope != null && !envelope.Delivered)
+            {
+                t += Time.deltaTime;
+                if (t > choiceFallbackAfter && lucZone != null) { envelope.DeliverTo(lucZone); break; }
+                yield return null;
+            }
+            // Verder in OnEnvelopeDelivered → ChoiceFlow → de jaren (goed)
         }
 
         // =====================================================================
@@ -393,9 +490,10 @@ namespace Oncologie.Core
             if (Input.GetKeyDown(KeyCode.Alpha4)) SceneFlow.LoadOutro(ScreeningChoice.InsistedKeys);
             if (Input.GetKeyDown(KeyCode.Alpha5)) { SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
             if (Input.GetKeyDown(KeyCode.Alpha6)) SkipToEnvelope();
-            if (Input.GetKeyDown(KeyCode.Alpha7)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Prologue, ScreeningChoice.None);
-            if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.IgnoredTrash);
-            if (Input.GetKeyDown(KeyCode.Alpha9)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Finale, ScreeningChoice.InsistedKeys);
+            if (Input.GetKeyDown(KeyCode.Alpha7)) SceneFlow.LoadYears(ScreeningChoice.IgnoredTrash);
+            if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
+            if (Input.GetKeyDown(KeyCode.Alpha9)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Rewind, ScreeningChoice.IgnoredTrash);
+            if (Input.GetKeyDown(KeyCode.Alpha0)) SceneFlow.StartSecondChance();
         }
 
         private void DebugChoose(ScreeningChoice c)
@@ -426,12 +524,12 @@ namespace Oncologie.Core
                 GUI.Label(new Rect(10, 8, 300, 22), "<color=#ffffffaa>[Tab] testmenu</color>");
                 return;
             }
-            GUILayout.BeginArea(new Rect(10, 10, 330, 270), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 360, 270), GUI.skin.box);
             GUILayout.Label($"<b>ONCOLOGIE – IRL test</b>   fase: <color=yellow>{currentState}</color>   keuze: {playerChoice}");
             GUILayout.Label("1 = keuze A (vuilbak)     2 = keuze B (aan Luc)");
             GUILayout.Label("3 = einde slecht           4 = einde goed");
             GUILayout.Label("5 = herstart                 6 = kaarsjes overslaan");
-            GUILayout.Label("Zwarte kamer: 7 = proloog  8 = slecht  9 = goed");
+            GUILayout.Label("Jaren: 7 = slecht  8 = goed   9 = zwarte kamer   0 = tweede kans");
             GUILayout.Label("Klik = pakken/loslaten · E = gebruiken · scroll = afstand");
             GUILayout.Label("Esc = muiscursor vrijgeven");
             GUILayout.EndArea();

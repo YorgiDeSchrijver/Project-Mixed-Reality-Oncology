@@ -165,7 +165,7 @@ namespace Oncologie.IRL
         {
             if (DialogueManager.Instance != null)
                 DialogueManager.Instance.PlaySingleLine(new DialogueLine("Verteller", NarratorColor, text, seconds - 0.4f) { pauseAfter = 0.2f });
-            yield return new WaitForSeconds(seconds);
+            yield return new WaitForSeconds(Mathf.Max(seconds, VoiceLibrary.Length("Verteller", text) + 0.6f));
         }
 
         private static bool AudioManagerExists() => Oncologie.Core.AudioManager.Instance != null;

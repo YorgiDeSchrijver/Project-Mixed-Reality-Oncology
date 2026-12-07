@@ -40,6 +40,15 @@ namespace Oncologie.Dialogue
         {
             if (line == null) return;
 
+            // Papieren stijl (SubtitleView op het canvas)? Die tekent de regel; anders de oorspronkelijke weergave.
+            var view = GetComponentInParent<Oncologie.UI.SubtitleView>();
+            if (view != null)
+            {
+                view.Show(line);
+                FadeToAlpha(1f);
+                return;
+            }
+
             if (speakerLabel != null)
             {
                 speakerLabel.text = line.speakerName;

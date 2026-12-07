@@ -15,7 +15,7 @@ using UnityEngine.SceneManagement;
 /// Oncologie → Bouw zwarte kamer (De Draad): maakt de scène Timeline_DeDraad opnieuw aan.
 /// - kopieert de speler-rigs (desktop + XR), ondertitels en EventSystem uit de keuken (de keuken zelf wordt niet gewijzigd);
 /// - schrijft de procedurele klanken als WAV naar Assets/Audio/Timeline (vervang ze gerust door echte opnames, zelfde naam);
-/// - zet de scène als EERSTE in Build Settings, zodat de proloog (de haak) vóór de keuken speelt.
+/// - zet de scène achteraan in Build Settings (ze wordt geladen door de klok in het slechte einde, niet bij de start).
 /// Alles in de scène zelf wordt runtime door TimelineDirector opgebouwd.
 /// </summary>
 public static class TimelineSceneBuilder
@@ -88,8 +88,8 @@ public static class TimelineSceneBuilder
         vol.sharedProfile = VolumeProfileAsset();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
-        AddToBuildSettingsFirst(ScenePath);
-        Debug.Log("Zwarte kamer gebouwd: " + ScenePath + " (eerste scène in Build Settings → de proloog speelt vóór de keuken).");
+        AddToBuildSettings(ScenePath);
+        Debug.Log("Zwarte kamer gebouwd: " + ScenePath + " (achteraan in Build Settings; de keuken blijft de eerste scène).");
     }
 
     private static Dictionary<Synth.Sound, AudioClip> WriteAudio()
@@ -143,10 +143,10 @@ public static class TimelineSceneBuilder
         return profile;
     }
 
-    private static void AddToBuildSettingsFirst(string path)
+    private static void AddToBuildSettings(string path)
     {
         var list = EditorBuildSettings.scenes.Where(s => s.path != path).ToList();
-        list.Insert(0, new EditorBuildSettingsScene(path, true));
+        list.Add(new EditorBuildSettingsScene(path, true));
         EditorBuildSettings.scenes = list.ToArray();
     }
 }

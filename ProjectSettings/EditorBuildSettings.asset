@@ -6,17 +6,23 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/Timeline_DeDraad.unity
-    guid: 826868f2c23fe5542be3998cd7227c06
+    path: Assets/Scenes/Start_Menu.unity
+    guid: cdf80e89f211dca44a1edbee8d0f7390
   - enabled: 1
     path: Assets/Scenes/IRL_Kitchen.unity
     guid: 156aaf1845aa78b4c8b8cfd7e49e3436
+  - enabled: 1
+    path: Assets/Scenes/Keuken_Tijdsprong.unity
+    guid: 69e1bdaf5d53cb049a775f9b12a941c0
   - enabled: 1
     path: Assets/Scenes/Colon_tests/DevScene - Lowie.unity
     guid: 4ebbff980818fca44b84aa602acaf027
   - enabled: 1
     path: Assets/Scenes/Colon_tests/Colon_Immersive_Walk.unity
     guid: 32637826a724f8949a0837120644c5f3
+  - enabled: 1
+    path: Assets/Scenes/Timeline_DeDraad.unity
+    guid: 826868f2c23fe5542be3998cd7227c06
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: bfa1182bd221b4ca89619141f66f1260, type: 2}
     Unity.XR.WindowsMR.Settings: {fileID: 11400000, guid: dc5a169419fa04987b057f65238cf3ba, type: 2}

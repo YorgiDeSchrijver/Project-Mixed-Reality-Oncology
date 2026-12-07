@@ -30,10 +30,14 @@ namespace Oncologie.Timeline
             Whoosh,     // luchtverplaatsing
             Riser,      // spanning die opbouwt vóór de breuk
             Bell1, Bell2, Bell3, Bell4, Bell5, Bell6, // pentatonische tikjes per jaar
-            Tick        // tik van de grote klok
+            Tick,       // tik van de grote klok
+            FridgeHum,  // keuken: zoemende koelkast (loop 8 s)
+            Birds,      // keuken: vogeltjes buiten (loop 16 s)
+            Street      // keuken: verre straat/auto's (loop 12 s)
         }
 
-        public static bool IsLoop(Sound s) => s == Sound.Pad || s == Sound.PadBright || s == Sound.Air || s == Sound.Drone;
+        public static bool IsLoop(Sound s) => s == Sound.Pad || s == Sound.PadBright || s == Sound.Air || s == Sound.Drone
+                                               || s == Sound.FridgeHum || s == Sound.Birds || s == Sound.Street;
 
         public static float[] Generate(Sound s)
         {
@@ -53,6 +57,9 @@ namespace Oncologie.Timeline
                 case Sound.Whoosh: return Whoosh();
                 case Sound.Riser: return Riser();
                 case Sound.Tick: return Tick();
+                case Sound.FridgeHum: return FridgeHum();
+                case Sound.Birds: return Birds();
+                case Sound.Street: return Street();
                 default:
                     int n = s - Sound.Bell1;
                     float[] notes = { 587.33f, 659.26f, 739.99f, 880f, 987.77f, 1174.66f };
@@ -467,6 +474,90 @@ namespace Oncologie.Timeline
                 d[i] = (i < 40 ? r.Next() * 0.8f : 0f) + Sin(2400f, t) * Mathf.Exp(-t * 90f) * 0.6f + Sin(1200f, t) * Mathf.Exp(-t * 60f) * 0.3f;
             }
             Normalize(d, 0.6f);
+            return d;
+        }
+
+        /// <summary>Lage brom (50 Hz + boventonen) met wat ruis. Veelvouden van 1/8 Hz → naadloze loop van 8 s.</summary>
+        private static float[] FridgeHum()
+        {
+            int n = 8 * Rate, xf = Rate / 2;
+            var raw = new float[n + xf];
+            var r = new Rng(201);
+            float lp = 0f;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                double t = i / (double)Rate;
+                lp += (r.Next() - lp) * 0.02f;
+                float wob = 0.85f + 0.15f * Mathf.Sin((float)(TwoPi * t / 8.0));
+                raw[i] = (Sin(50, t) * 0.5f + Sin(100, t) * 0.35f + Sin(150, t) * 0.12f) * wob + lp * 0.25f;
+            }
+            var d = Crossfade(raw, n, xf);
+            Normalize(d, 0.5f);
+            return d;
+        }
+
+        /// <summary>Vogeltjes in de verte: korte tjilpjes in groepjes, met stilte ertussen.</summary>
+        private static float[] Birds()
+        {
+            const float L = 16f;
+            var d = New(L);
+            var r = new Rng(303);
+            float t0 = 0.6f;
+            while (t0 < L - 1.2f)
+            {
+                int chirps = 2 + (int)(r.Range01() * 4f);
+                float baseF = 2600f + r.Range01() * 1800f;
+                for (int c = 0; c < chirps; c++)
+                {
+                    float start = t0 + c * (0.09f + r.Range01() * 0.08f);
+                    float len = 0.05f + r.Range01() * 0.07f;
+                    float sweep = (r.Next()) * 1200f;
+                    int i0 = (int)(start * Rate), cnt = (int)(len * Rate);
+                    double ph = 0;
+                    for (int k = 0; k < cnt && i0 + k < d.Length; k++)
+                    {
+                        float tt = k / (float)cnt;
+                        float f = baseF + sweep * tt + 300f * Mathf.Sin(tt * 18f);
+                        ph += TwoPi * f / Rate;
+                        d[i0 + k] += (float)Math.Sin(ph) * Mathf.Sin(Mathf.PI * tt) * 0.5f;
+                    }
+                }
+                t0 += 0.8f + r.Range01() * 2.6f;
+            }
+            Normalize(d, 0.45f);
+            return d;
+        }
+
+        /// <summary>Verre straat: zacht geruis met af en toe een auto die voorbij zoeft.</summary>
+        private static float[] Street()
+        {
+            int n = 12 * Rate, xf = Rate;
+            var raw = new float[n + xf];
+            var r = new Rng(404);
+            float lp = 0f, lp2 = 0f;
+            float[] cars = { 2.5f, 7.8f };
+            for (int i = 0; i < raw.Length; i++)
+            {
+                float t = i / (float)Rate;
+                lp += (r.Next() - lp) * 0.03f;
+                lp2 += (lp - lp2) * 0.08f;
+                float car = 0f;
+                foreach (var c in cars) { float dt = (t % 12f) - c; car += Mathf.Exp(-dt * dt / 1.4f); }
+                raw[i] = lp2 * (0.35f + 1.4f * car);
+            }
+            var d = Crossfade(raw, n, xf);
+            Normalize(d, 0.45f);
+            return d;
+        }
+
+        private static float[] Crossfade(float[] raw, int n, int xf)
+        {
+            var d = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float a = i < xf ? i / (float)xf : 1f;
+                d[i] = i < xf ? raw[i] * a + raw[n + i] * (1f - a) : raw[i];
+            }
             return d;
         }
 
