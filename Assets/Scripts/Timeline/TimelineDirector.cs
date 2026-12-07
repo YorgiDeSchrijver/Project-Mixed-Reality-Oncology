@@ -498,7 +498,7 @@ namespace Oncologie.Timeline
             GUILayout.Label("<b>DE DRAAD – zwarte kamer</b>");
             GUILayout.Label("1 = finale slecht      2 = finale goed");
             GUILayout.Label("3 = proloog (oud)    4 = naar de keuken    5 = terugspoelen");
-            GUILayout.Label($"F = 4× sneller ({(_fast ? "aan" : "uit")})  ·  klik/spatie = aan de draad trekken");
+            GUILayout.Label($"F = 4× sneller ({(_fast ? "aan" : "uit")})  ·  klik/spatie ingedrukt = draad binnenhalen");
             GUILayout.EndArea();
         }
 
@@ -520,6 +520,77 @@ namespace Oncologie.Timeline
             bool pressed = now && !_prevXrPress;
             _prevXrPress = now;
             return pressed;
+        }
+
+        /// <summary>Wordt de knop (muis/spatie, of trekker/grip in VR) nu vastgehouden?</summary>
+        private static bool PullHeld()
+        {
+            if (Input.GetMouseButton(0) || Input.GetKey(KeyCode.Space)) return true;
+            var devs = new List<InputDevice>();
+            InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.Controller, devs);
+            foreach (var d in devs)
+            {
+                if (d.TryGetFeatureValue(CommonUsages.triggerButton, out bool tr) && tr) return true;
+                if (d.TryGetFeatureValue(CommonUsages.gripButton, out bool gr) && gr) return true;
+            }
+            return false;
+        }
+
+        [Header("Draad binnenhalen (terugspoelen)")]
+        [Tooltip("Hoeveel seconden je in totaal moet trekken (knop ingedrukt) om de breuk te bereiken.")]
+        public float pullSeconds = 5f;
+        [Tooltip("Na zoveel seconden zonder trekken helpt het verhaal zelf een handje (zodat niemand vastzit).")]
+        public float pullAssistAfter = 20f;
+
+        /// <summary>
+        /// De draad hand over hand binnenhalen: zolang je trekt schuift de breuk naar je toe, kleurt de draad van je
+        /// hand naar de breuk weer rood en klopt het hart sneller. Elke "ruk" geeft een tikje (trillen + geluid).
+        /// </summary>
+        private IEnumerator PullThreadHome()
+        {
+            HintDisplay.Show(PlayerRigSelector.IsVR
+                ? "Houd de trekker ingedrukt om de draad naar je toe te trekken."
+                : "Houd de linkermuisknop (of spatie) ingedrukt om de draad naar je toe te trekken.");
+            StartHeart(1.4f, _hand);
+            float startZ = _now, endZ = ForkZ - 1.8f;
+            float originUv = _thread.UvAt(_now + 0.9f);
+            float reach = Mathf.Max(0.01f, _thread.UvAt(ForkZ) - originUv);
+            float p = 0f, idle = 0f, tug = 0f;
+            bool hintHidden = false;
+            while (p < 1f)
+            {
+                bool held = PullHeld();
+                if (held)
+                {
+                    idle = 0f;
+                    p += Time.deltaTime / Mathf.Max(0.5f, pullSeconds);
+                    tug -= Time.deltaTime;
+                    if (tug <= 0f)
+                    {
+                        // ritmische rukjes: voelt als hand over hand trekken
+                        tug = 0.45f;
+                        Haptic(0.45f, 0.08f);
+                        sound.Play2D(Synth.Sound.Whoosh, 0.25f, 1.5f);
+                    }
+                    if (!hintHidden && p > 0.12f) { hintHidden = true; HintDisplay.Hide(); }
+                }
+                else
+                {
+                    tug = 0f;
+                    idle += Time.deltaTime;
+                    if (idle > pullAssistAfter) p += Time.deltaTime / (pullSeconds * 2f); // vangnet: rustig zelf verder
+                }
+                _thread.SetTremble(held ? 0.05f : 0f);
+
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p));
+                SetNow(Mathf.Lerp(startZ, endZ, k));
+                _thread.SetWave(ThreadRed, new Color(1f, 0.75f, 0.45f), originUv, Mathf.Max(0.0001f, reach * k));
+                _heartInterval = Mathf.Lerp(1.4f, 0.9f, k);
+                yield return null;
+            }
+            _thread.SetTremble(0f);
+            HintDisplay.Hide();
+            Haptic(0.8f, 0.25f);
         }
 
         private static void Haptic(float amplitude, float seconds)
@@ -831,22 +902,9 @@ namespace Oncologie.Timeline
             yield return Say("Op zijn verjaardag lag de envelop gewoon klaar. Luc schoof hem voor zich uit.", 5.2f);
             yield return Say("Wat als je nog één kans kreeg?", 3.6f);
 
-            yield return WaitForPull("Trek aan de draad (trekker).", "Klik om aan de draad te trekken.", 10f);
-
-            // Het leven stroomt terug: van je hand naar de breuk wordt de draad weer rood, het hart klopt weer
-            StartHeart(1.4f, _hand);
-            float originUv = _thread.UvAt(_now + 0.9f);
-            float reach = Mathf.Max(0.01f, _thread.UvAt(ForkZ) - originUv);
-            StartCoroutine(TravelTo(ForkZ - 1.8f, 0.5f));
-            float t = 0f;
-            while (t < 4f)
-            {
-                t += Time.deltaTime;
-                float k = Mathf.SmoothStep(0f, 1f, t / 4f);
-                _thread.SetWave(ThreadRed, new Color(1f, 0.75f, 0.45f), originUv, Mathf.Max(0.0001f, reach * k));
-                _heartInterval = Mathf.Lerp(1.4f, 0.9f, k);
-                yield return null;
-            }
+            // Zelf de draad binnenhalen: alleen zolang je de knop ingedrukt houdt komt de breuk naar je toe
+            // en stroomt het leven (rood) terug. Loslaten = stilstaan. (Vroeger: één klik en alles speelde vanzelf af.)
+            yield return PullThreadHome();
             _thread.Settle(ThreadRed);
 
             // De breuk heelt, Luc licht op

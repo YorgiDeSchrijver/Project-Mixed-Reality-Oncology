@@ -95,7 +95,11 @@ namespace Oncologie.Core
             while (dm != null && dm.IsPlaying && t < 25f) { t += Time.deltaTime; yield return null; }
             yield return Oncologie.IRL.ScreenFader.Instance.Fade(1f, 1.5f, Color.black);
 
-            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene)) LoadYears(PlayerChoice);
+            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene))
+            {
+                Oncologie.IRL.ColonExitTransition.RequestNext(); // "uit de darm"-overgang in de keuken (los te schakelen)
+                LoadYears(PlayerChoice);
+            }
             else if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
             else ReturnToIrl();
         }
