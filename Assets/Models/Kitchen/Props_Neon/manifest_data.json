@@ -1,0 +1,438 @@
+[
+  {
+    "file": "Prop_Staalnameset.fbx",
+    "preview": "Previews/Prop_Staalnameset.png",
+    "width_cm": 42.0,
+    "height_cm": 9.1,
+    "depth_cm": 26.5,
+    "tris": 844,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Omslag",
+      "Deksel",
+      "Buisje",
+      "Dopje",
+      "Opvangpapier",
+      "Gebruiksaanwijzing",
+      "Antwoordomslag"
+    ],
+    "notes": "Stool-test kit with separate named sub-objects (Omslag, Deksel, Buisje, Dopje, Opvangpapier, Gebruiksaanwijzing, Antwoordomslag) matching TestKitActivity.cs."
+  },
+  {
+    "file": "Prop_Brievenbus.fbx",
+    "preview": "Previews/Prop_Brievenbus.png",
+    "width_cm": 40.0,
+    "height_cm": 120.7,
+    "depth_cm": 37.0,
+    "tris": 500,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Brievenbus"
+    ],
+    "notes": "Freestanding red Belgian post mailbox (no logos/text). Front faces -Y in Blender (+Z in Unity)."
+  },
+  {
+    "file": "Prop_Fotolijstje_A.fbx",
+    "preview": "Previews/Prop_Fotolijstje_A.png",
+    "width_cm": 13.0,
+    "height_cm": 17.9,
+    "depth_cm": 8.0,
+    "tris": 282,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Foto_Vlak",
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fotolijstje_A"
+    ],
+    "notes": "Standing photo frame variant A. Material slot 1 (Mat_Foto_Vlak) is the flat front photo quad with full [0..1] UVs."
+  },
+  {
+    "file": "Prop_Fotolijstje_B.fbx",
+    "preview": "Previews/Prop_Fotolijstje_B.png",
+    "width_cm": 13.0,
+    "height_cm": 17.9,
+    "depth_cm": 8.0,
+    "tris": 282,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Foto_Vlak",
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fotolijstje_B"
+    ],
+    "notes": "Standing photo frame variant B. Material slot 1 (Mat_Foto_Vlak) is the flat front photo quad with full [0..1] UVs."
+  },
+  {
+    "file": "Prop_Fotolijstje_C.fbx",
+    "preview": "Previews/Prop_Fotolijstje_C.png",
+    "width_cm": 14.0,
+    "height_cm": 17.9,
+    "depth_cm": 8.0,
+    "tris": 282,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Foto_Vlak",
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fotolijstje_C"
+    ],
+    "notes": "Standing photo frame variant C. Material slot 1 (Mat_Foto_Vlak) is the flat front photo quad with full [0..1] UVs."
+  },
+  {
+    "file": "Prop_Muurkalender.fbx",
+    "preview": "Previews/Prop_Muurkalender.png",
+    "width_cm": 30.0,
+    "height_cm": 43.0,
+    "depth_cm": 1.9,
+    "tris": 986,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Kalender_Vlak",
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Muurkalender"
+    ],
+    "notes": "Wall calendar with spiral binding. Material slot 1 (Mat_Kalender_Vlak) is the flat front face with full [0..1] UVs."
+  },
+  {
+    "file": "Prop_Taartschep.fbx",
+    "preview": "Previews/Prop_Taartschep.png",
+    "width_cm": 12.1,
+    "height_cm": 1.7,
+    "depth_cm": 25.9,
+    "tris": 252,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Taartschep"
+    ],
+    "notes": "Cake server and cake knife resting side by side, matte silver blades with warm oak handles."
+  },
+  {
+    "file": "Prop_Gebaksbordjes.fbx",
+    "preview": "Previews/Prop_Gebaksbordjes.png",
+    "width_cm": 41.3,
+    "height_cm": 4.1,
+    "depth_cm": 15.4,
+    "tris": 1432,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Gebaksbordjes"
+    ],
+    "notes": "Set of 4 ceramic pastry plates (3 stacked + 1 beside) with 4 silver pastry forks."
+  },
+  {
+    "file": "Prop_Koffiekan.fbx",
+    "preview": "Previews/Prop_Koffiekan.png",
+    "width_cm": 19.6,
+    "height_cm": 16.9,
+    "depth_cm": 15.0,
+    "tris": 724,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Koffiekan"
+    ],
+    "notes": "Stylized filter coffee carafe with dark coffee level, matte black handle, spout, and hinged lid."
+  },
+  {
+    "file": "Prop_MelkEnSuiker.fbx",
+    "preview": "Previews/Prop_MelkEnSuiker.png",
+    "width_cm": 24.0,
+    "height_cm": 11.4,
+    "depth_cm": 12.5,
+    "tris": 786,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_MelkEnSuiker"
+    ],
+    "notes": "Ceramic milk jug and lidded sugar bowl with sage accents on a small oak tray."
+  },
+  {
+    "file": "Prop_Verjaardagskaart.fbx",
+    "preview": "Previews/Prop_Verjaardagskaart.png",
+    "width_cm": 10.0,
+    "height_cm": 14.5,
+    "depth_cm": 8.0,
+    "tris": 90,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Kaart_Vlak",
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Verjaardagskaart"
+    ],
+    "notes": "Standing folded birthday card (10x15 cm). Material slot 1 (Mat_Kaart_Vlak) is the flat front face with full [0..1] UVs."
+  },
+  {
+    "file": "Prop_Slinger.fbx",
+    "preview": "Previews/Prop_Slinger.png",
+    "width_cm": 100.2,
+    "height_cm": 24.7,
+    "depth_cm": 0.6,
+    "tris": 232,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Slinger"
+    ],
+    "notes": "Repeatable 1m festive bunting/pennant garland segment in warm muted birthday colors."
+  },
+  {
+    "file": "Prop_Radio.fbx",
+    "preview": "Previews/Prop_Radio.png",
+    "width_cm": 25.6,
+    "height_cm": 26.1,
+    "depth_cm": 10.2,
+    "tris": 800,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Radio"
+    ],
+    "notes": "1990s retro kitchen radio with speaker grille, tuning dial, knobs, carry handle, and antenna."
+  },
+  {
+    "file": "Prop_Krant.fbx",
+    "preview": "Previews/Prop_Krant.png",
+    "width_cm": 29.9,
+    "height_cm": 1.8,
+    "depth_cm": 22.5,
+    "tris": 184,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Krant"
+    ],
+    "notes": "Folded newspaper with abstract masthead/column blocks (no readable text)."
+  },
+  {
+    "file": "Prop_Leesbril.fbx",
+    "preview": "Previews/Prop_Leesbril.png",
+    "width_cm": 12.4,
+    "height_cm": 3.7,
+    "depth_cm": 14.6,
+    "tris": 520,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Leesbril"
+    ],
+    "notes": "Reading glasses resting open and flat on the table, tortoiseshell frames with subtle tinted lenses."
+  },
+  {
+    "file": "Prop_Schoenen.fbx",
+    "preview": "Previews/Prop_Schoenen.png",
+    "width_cm": 28.6,
+    "height_cm": 10.0,
+    "depth_cm": 31.2,
+    "tris": 776,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Schoenen"
+    ],
+    "notes": "Pair of casual brown leather shoes with cream soles, slightly angled naturally."
+  },
+  {
+    "file": "Prop_Afwasrek.fbx",
+    "preview": "Previews/Prop_Afwasrek.png",
+    "width_cm": 44.0,
+    "height_cm": 23.3,
+    "depth_cm": 32.0,
+    "tris": 1204,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Afwasrek"
+    ],
+    "notes": "Dish drying rack with drip tray, 5 standing ceramic plates, and 2 inverted mugs."
+  },
+  {
+    "file": "Prop_Theedoek.fbx",
+    "preview": "Previews/Prop_Theedoek.png",
+    "width_cm": 30.1,
+    "height_cm": 40.8,
+    "depth_cm": 6.8,
+    "tris": 180,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Theedoek"
+    ],
+    "notes": "Folded linen dish towel with terracotta stripes, shaped in an inverted-U to drape over the oven handle."
+  },
+  {
+    "file": "Prop_Gordijnen.fbx",
+    "preview": "Previews/Prop_Gordijnen.png",
+    "width_cm": 172.2,
+    "height_cm": 154.7,
+    "depth_cm": 8.8,
+    "tris": 1004,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Gordijnen"
+    ],
+    "notes": "Pair of softly pleated linen curtain panels (~68x150 cm each) on a dark curtain rod, framing the window."
+  },
+  {
+    "file": "Prop_Kapstok.fbx",
+    "preview": "Previews/Prop_Kapstok.png",
+    "width_cm": 57.7,
+    "height_cm": 74.1,
+    "depth_cm": 18.4,
+    "tris": 972,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Kapstok"
+    ],
+    "notes": "Wall-mounted oak coat rack with 4 hooks, hanging navy jacket, and burgundy cap. Back rests against +Y wall."
+  },
+  {
+    "file": "Prop_Voetbaltrofee.fbx",
+    "preview": "Previews/Prop_Voetbaltrofee.png",
+    "width_cm": 12.4,
+    "height_cm": 20.4,
+    "depth_cm": 8.6,
+    "tris": 1084,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Voetbaltrofee"
+    ],
+    "notes": "Small football trophy (~20 cm tall) on dark wooden plinth with brass nameplate, matte gold cup, and soccer ball topper."
+  },
+  {
+    "file": "Prop_Kamerplant_Gezond.fbx",
+    "preview": "Previews/Prop_Kamerplant_Gezond.png",
+    "width_cm": 38.2,
+    "height_cm": 39.5,
+    "depth_cm": 37.4,
+    "tris": 688,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Kamerplant_Gezond"
+    ],
+    "notes": "Healthy potted houseplant (terracotta pot + lush upright green leaves). Exact same pot & pivot (0,0,0) as Prop_Kamerplant_Verwelkt."
+  },
+  {
+    "file": "Prop_Kamerplant_Verwelkt.fbx",
+    "preview": "Previews/Prop_Kamerplant_Verwelkt.png",
+    "width_cm": 27.0,
+    "height_cm": 21.0,
+    "depth_cm": 26.5,
+    "tris": 656,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Kamerplant_Verwelkt"
+    ],
+    "notes": "Wilted potted houseplant (drooping brown/olive leaves). Exact same pot & pivot (0,0,0) as Prop_Kamerplant_Gezond."
+  },
+  {
+    "file": "Prop_Fruitschaal_Vers.fbx",
+    "preview": "Previews/Prop_Fruitschaal_Vers.png",
+    "width_cm": 28.4,
+    "height_cm": 15.1,
+    "depth_cm": 28.4,
+    "tris": 1456,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fruitschaal_Vers"
+    ],
+    "notes": "Fresh wooden fruit bowl with apples, pears, and bananas (single object). Exact same bowl & pivot (0,0,0) as Prop_Fruitschaal_Oud."
+  },
+  {
+    "file": "Prop_Fruitschaal_Oud.fbx",
+    "preview": "Previews/Prop_Fruitschaal_Oud.png",
+    "width_cm": 28.4,
+    "height_cm": 9.4,
+    "depth_cm": 28.4,
+    "tris": 496,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Fruitschaal_Oud"
+    ],
+    "notes": "Nearly empty wooden fruit bowl with one shriveled old apple. Exact same bowl & pivot (0,0,0) as Prop_Fruitschaal_Vers."
+  }
+]
