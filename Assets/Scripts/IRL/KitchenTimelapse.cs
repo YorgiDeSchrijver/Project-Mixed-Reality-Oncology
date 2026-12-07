@@ -87,6 +87,9 @@ namespace Oncologie.IRL
             if (flow.luc != null) flow.luc.gameObject.SetActive(true);
             if (flow.rewindClock != null) flow.rewindClock.SetClickable(false);
 
+            // Net uit de darm? Eerst de "uit de darm"-overgang (zie ColonExitTransition; doet niets als ze niet gevraagd werd)
+            yield return ColonExitTransition.PlayIfPending(flow);
+
             CaptureLighting();
             BuildCalendar();
             BuildClockHands();
@@ -468,6 +471,7 @@ namespace Oncologie.IRL
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) { Time.timeScale = 1f; SceneFlow.LoadYears(ScreeningChoice.IgnoredTrash); }
                 if (Input.GetKeyDown(KeyCode.Alpha2)) { Time.timeScale = 1f; SceneFlow.LoadYears(ScreeningChoice.InsistedKeys); }
+                if (Input.GetKeyDown(KeyCode.Alpha3)) { Time.timeScale = 1f; ColonExitTransition.RequestNext(); SceneFlow.LoadYears(ScreeningChoice.IgnoredTrash); }
                 if (Input.GetKeyDown(KeyCode.Alpha4)) { Time.timeScale = 1f; SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
             }
             if (Input.GetKeyDown(KeyCode.F)) { _fast = !_fast; Time.timeScale = _fast ? 4f : 1f; }
@@ -487,9 +491,10 @@ namespace Oncologie.IRL
                 GUI.Label(new Rect(10, 8, 300, 22), "<color=#ffffffaa>[Tab] testmenu</color>");
                 return;
             }
-            GUILayout.BeginArea(new Rect(10, 10, 340, 120), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 340, 140), GUI.skin.box);
             GUILayout.Label("<b>KEUKEN DOOR DE JAREN</b>");
             GUILayout.Label("1 = slecht (3 jaar)     2 = goed (2 jaar)");
+            GUILayout.Label("3 = slecht, met 'uit de darm'-overgang");
             GUILayout.Label($"4 = naar de keuken     F = 4× sneller ({(_fast ? "aan" : "uit")})");
             GUILayout.EndArea();
         }

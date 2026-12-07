@@ -371,9 +371,8 @@ public static class IRLKitchenBuilder
         // Microgolf, koffiezet, waterkoker
         Box("Microwave", p, new Vector3(0.25f, 1.07f, 1.97f), new Vector3(0.5f, 0.3f, 0.36f), app, Front(A_MICRO, A_BLACK));
         Box("CoffeeMachine", p, new Vector3(0.9f, 1.08f, 2.02f), new Vector3(0.2f, 0.32f, 0.26f), app, FaceUV.Atlas(A_BLACK));
-        Cyl("CoffeePot", p, new Vector3(0.9f, 0.925f, 1.92f), 0.06f, 0.05f, 0.12f, M["M_Glass"], FaceUV.Tiled(1), FaceUV.Tiled(1), 16);
+        // Koffiekan, theedoek: Props_Neon (KitchenPropsDresser)
         Cyl("Kettle", p, new Vector3(-1.15f, 0.92f, 2.0f), 0.08f, 0.065f, 0.2f, steel, S_STEEL, S_STEEL, 18);
-        Box("TeaTowel", p, new Vector3(-0.6f, 0.66f, front - 0.03f), new Vector3(0.22f, 0.3f, 0.006f), M["M_KitchenProps_Base_B"], Front(P_TOWEL, P_TOWEL));
 
         // Koelkast + hoge kast
         Box("Fridge", p, new Vector3(1.7f, 0.925f, 1.875f), new Vector3(0.7f, 1.85f, 0.65f), app, FaceUV.Atlas(A_WHITE));
@@ -405,11 +404,13 @@ public static class IRLKitchenBuilder
         Box("Table_ApronA", p, c + new Vector3(0, 0.68f, 0.37f), new Vector3(1.38f, 0.08f, 0.025f), oak, FaceUV.Tiled(1.2f));
         Box("Table_ApronB", p, c + new Vector3(0, 0.68f, -0.37f), new Vector3(1.38f, 0.08f, 0.025f), oak, FaceUV.Tiled(1.2f));
 
-        Chair(p, new Vector3(-0.3f, 0, -0.95f), 180);
-        Chair(p, new Vector3(0.5f, 0, -0.95f), 180);
-        Chair(p, new Vector3(-0.3f, 0, 0.62f), 0);
-        Chair(p, new Vector3(0.5f, 0, 0.62f), 0);
-        Chair(p, new Vector3(-0.95f, 0, -0.15f), -90);
+        // Stoelen ingeschoven (zitting half onder het tafelblad), zodat je vanachter de stoelen makkelijk over de
+        // tafel reikt. Elk een tikje anders gedraaid/verschoven: zo staan stoelen in een echte keuken.
+        Chair(p, new Vector3(-0.31f, 0, -0.74f), 183);
+        Chair(p, new Vector3(0.52f, 0, -0.72f), 177.5f);
+        Chair(p, new Vector3(-0.29f, 0, 0.44f), -2.5f);
+        Chair(p, new Vector3(0.49f, 0, 0.47f), 4f);
+        Chair(p, new Vector3(-0.83f, 0, -0.13f), -87f);
 
         var rug = QuadObj("Rug", p, new Vector3(0.1f, 0.004f, -0.15f), new Vector3(90, 0, 0), 2.7f, 1.9f, M["M_Rug"], new Rect(0, 0, 1, 1));
         rug.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -448,10 +449,7 @@ public static class IRLKitchenBuilder
         refs.marcCard = QuadObj("Marc_Rouwkaart", p, new Vector3(-2.3f, 0.94f, -1.05f), new Vector3(-8, -90, 0), 0.12f, 0.18f, atlas, B_MARC, true);
         Box("Marc_Stand", p, new Vector3(-2.33f, 0.87f, -1.05f), new Vector3(0.03f, 0.04f, 0.1f), oak, FaceUV.Tiled(1f));
         Box("PhotoFrame", p, new Vector3(-2.38f, 0.98f, -1.5f), new Vector3(0.02f, 0.26f, 0.2f), atlas, Faces(B_DRAWING, B_KRAFT, B_KRAFT, B_KRAFT, B_KRAFT, B_KRAFT));
-        Plant(p, new Vector3(-2.38f, 0.85f, -0.75f), 0.07f);
-
-        // Plant op de vensterbank
-        Plant(p, new Vector3(-2.4f, 0.95f, 0.55f), 0.06f);
+        // Planten op het dressoir en de vensterbank: Props_Neon (gezond/verwelkt, KitchenPropsDresser)
 
         // Klok boven het dressoir (= ook de "tijd terugdraaien"-knop op het einde)
         refs.clock = Cyl("Wall_Clock", p, new Vector3(X0 + 0.005f, 1.85f, -1.2f), 0.17f, 0.17f, 0.04f, props, R_BLACK, P_CLOCK, 32, new Vector3(0, 0, -90));
