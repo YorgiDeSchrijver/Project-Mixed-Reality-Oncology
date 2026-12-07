@@ -73,6 +73,9 @@ public class PolypStation : MonoBehaviour
     static readonly int ColorId = Shader.PropertyToID("_Color");
     static readonly int ThicknessId = Shader.PropertyToID("_Thickness");
 
+    /// <summary>Zolang dit waar is (bv. in de abstracte wereld van het poliep-moment) is er geen omlijning te zien.</summary>
+    public static bool HideOutlines;
+
     void OnEnable() { if (!all.Contains(this)) all.Add(this); }
     void OnDisable() { all.Remove(this); }
 
@@ -145,6 +148,13 @@ public class PolypStation : MonoBehaviour
     void UpdateOutline()
     {
         if (outline.Count == 0) return;
+        // in de abstracte wereld meteen weg (hij tekent door alles heen); daarna faadt hij weer zacht in
+        if (HideOutlines)
+        {
+            outlineFade = 0f;
+            if (outline[0].activeSelf) foreach (var go in outline) go.SetActive(false);
+            return;
+        }
         // zacht in- en uitfaden; na het bekijken dooft hij uit en gaat hij over naar de volgende poliep
         outlineFade = Mathf.MoveTowards(outlineFade, IsNextTarget() ? 1f : 0f, Time.deltaTime * 1.5f);
         bool on = outlineFade > 0.001f;

@@ -546,6 +546,9 @@ public class ColonCellMoment : MonoBehaviour
                 break;
         }
 
+        // de omlijning van de volgende poliep tekent door alles heen: niet tonen zolang het moment bezig is
+        PolypStation.HideOutlines = phase != Phase.Off;
+
         bool fading = dark > 0.001f;
         if (darkQuad.activeSelf != fading) darkQuad.SetActive(fading);
         if (fading) darkMaterial.SetFloat("_Opacity", dark);
@@ -1592,6 +1595,7 @@ public class ColonCellMoment : MonoBehaviour
 
     void OnDisable()
     {
+        PolypStation.HideOutlines = false;
         if (phase == Phase.Inside) Leave();
         if (darkQuad != null) darkQuad.SetActive(false);
         phase = Phase.Off;
@@ -1600,6 +1604,7 @@ public class ColonCellMoment : MonoBehaviour
 
     void OnDestroy()
     {
+        PolypStation.HideOutlines = false;
         moveAction?.Dispose();
         if (story != null)
         {
