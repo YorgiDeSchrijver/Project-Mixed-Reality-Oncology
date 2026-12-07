@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -15,7 +16,28 @@ namespace Oncologie.Core
     {
         // Moeten overeenkomen met de scènenamen in Build Settings.
         public const string IrlScene = "IRL_Kitchen";
-        public const string ColonScene = "DevScene - Lowie";
+        public const string DefaultColonScene = "DevScene - Lowie";
+
+        /// <summary>Darmscène die geladen wordt. Instelbaar via ExperienceFlowManager (Inspector: "Colon Scene").</summary>
+        public static string ColonScene { get; set; } = DefaultColonScene;
+
+        /// <summary>De abstracte zwarte kamer "De Draad" (proloog vóór de keuken, finale na de darm).</summary>
+        public const string TimelineScene = "Timeline_DeDraad";
+        public enum TimelinePart { None, Prologue, Finale, Rewind }
+
+        /// <summary>
+        /// Tweede kans: na het (altijd) slechte eerste einde en de zwarte kamer kom je terug op het moment van de envelop.
+        /// Dan kan je Luc wél overtuigen. Wordt gereset door ResetSession (volledig opnieuw beginnen).
+        /// </summary>
+        public static bool SecondChance { get; private set; }
+        /// <summary>Oud: na de darm de finale in de zwarte kamer. Staat uit; de zwarte kamer blijft bereikbaar via het testmenu.</summary>
+        public static bool TimelineAfterColon = false;
+
+        /// <summary>"De keuken door de jaren": de tijdsprong tussen de darm en de outro.</summary>
+        public const string YearsScene = "Keuken_Tijdsprong";
+        /// <summary>Na de darm eerst de keuken door de jaren, dan pas de outro.</summary>
+        public static bool YearsAfterColon = true;
+        private static TimelinePart _timelineRequest;
 
         /// <summary>Keuze van de speler in de keuken, blijft bewaard over scene-loads heen.</summary>
         public static ScreeningChoice PlayerChoice { get; private set; } = ScreeningChoice.None;
@@ -26,12 +48,81 @@ namespace Oncologie.Core
         private static bool _loading;
         private static bool _enteredFromIrl;
 
-        public static void LoadColon(ScreeningChoice choice)
+        public static void LoadColon(ScreeningChoice choice, string sceneName = null)
         {
+            if (!string.IsNullOrEmpty(sceneName)) ColonScene = sceneName;
             PlayerChoice = choice;
             ReturningFromColon = false;
             _enteredFromIrl = true;
             Load(ColonScene);
+        }
+
+        public static void LoadTimeline(TimelinePart part, ScreeningChoice choice)
+        {
+            _timelineRequest = part;
+            if (choice != ScreeningChoice.None) PlayerChoice = choice;
+            Load(TimelineScene);
+        }
+
+        /// <summary>Welk deel de zwarte kamer moet spelen (eenmalig uitlezen). None = scène los gestart.</summary>
+        public static TimelinePart ConsumeTimelineRequest()
+        {
+            var p = _timelineRequest;
+            _timelineRequest = TimelinePart.None;
+            return p;
+        }
+
+        /// <summary>Laadt "de keuken door de jaren" voor een keuze (ook gebruikt door het testmenu).</summary>
+        public static void LoadYears(ScreeningChoice choice)
+        {
+            if (choice != ScreeningChoice.None) PlayerChoice = choice;
+            Load(YearsScene);
+        }
+
+        /// <summary>Einde van de darmrit: de keuken door de jaren (indien in Build Settings), anders meteen de outro.</summary>
+        private static void ColonFinished()
+        {
+            // Eerst de slotzin van de darm laten uitspreken (die start net ná dit event), dan zacht naar zwart.
+            var runner = new GameObject("[SceneFlow] einde darm").AddComponent<SceneFlowRunner>();
+            runner.StartCoroutine(FinishColon());
+        }
+
+        private static IEnumerator FinishColon()
+        {
+            yield return new WaitForSeconds(0.6f);
+            var dm = Oncologie.Dialogue.DialogueManager.Instance;
+            float t = 0f;
+            while (dm != null && dm.IsPlaying && t < 25f) { t += Time.deltaTime; yield return null; }
+            yield return Oncologie.IRL.ScreenFader.Instance.Fade(1f, 1.5f, Color.black);
+
+            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene)) LoadYears(PlayerChoice);
+            else if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
+            else ReturnToIrl();
+        }
+
+        /// <summary>Hulpje om vanuit deze statische klasse een coroutine te draaien.</summary>
+        private class SceneFlowRunner : MonoBehaviour { }
+
+        /// <summary>Startscherm met de hoofdstukken (eerste scène in Build Settings).</summary>
+        public const string MenuScene = "Start_Menu";
+
+        /// <summary>Terug naar het startmenu (demo-sneltoets). Doet niets als het menu niet in de build staat.</summary>
+        public static void LoadMenu()
+        {
+            if (!Application.CanStreamedLevelBeLoaded(MenuScene)) return;
+            Time.timeScale = 1f;
+            ResetSession();
+            _loading = false;
+            Load(MenuScene);
+        }
+
+        /// <summary>Vanuit de zwarte kamer terug naar de verjaardag, meteen bij de envelop.</summary>
+        public static void StartSecondChance()
+        {
+            SecondChance = true;
+            ReturningFromColon = false;
+            PlayerChoice = ScreeningChoice.None;
+            Load(IrlScene);
         }
 
         public static void ReturnToIrl()
@@ -55,6 +146,7 @@ namespace Oncologie.Core
         {
             PlayerChoice = ScreeningChoice.None;
             ReturningFromColon = false;
+            SecondChance = false;
         }
 
         /// <summary>Wordt door de IRL-scène aangeroepen zodra de terugkeer verwerkt is.</summary>
@@ -80,6 +172,8 @@ namespace Oncologie.Core
             ReturningFromColon = false;
             _loading = false;
             _enteredFromIrl = false;
+            _timelineRequest = TimelinePart.None;
+            SecondChance = false;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
@@ -97,7 +191,7 @@ namespace Oncologie.Core
                 Debug.LogWarning("SceneFlow: geen ColonPathRider gevonden in de darmscène; terugkeer naar IRL is niet gekoppeld.");
                 return;
             }
-            rider.onReachedEnd.AddListener(ReturnToIrl);
+            rider.onReachedEnd.AddListener(ColonFinished);
 
             // Zachte aankomst: vanuit zwart infaden, zodat de overgang uit de keuken doorloopt.
             var fader = Oncologie.IRL.ScreenFader.Instance;

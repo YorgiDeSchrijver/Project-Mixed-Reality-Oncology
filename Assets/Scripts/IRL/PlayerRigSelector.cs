@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.XR;
@@ -24,7 +26,24 @@ namespace Oncologie.IRL
 
         private void Awake()
         {
-            IsVR = !forceDesktop && XRSettings.isDeviceActive && xrRig != null;
+            Apply(!forceDesktop && XRActive());
+        }
+
+        /// <summary>
+        /// Is er echt een headset die beeld krijgt? (een draaiend XR-display, niet de AR-simulatie)
+        /// </summary>
+        public static bool XRActive()
+        {
+            if (XRSettings.isDeviceActive) return true;
+            var displays = new List<XRDisplaySubsystem>();
+            SubsystemManager.GetSubsystems(displays);
+            foreach (var d in displays) if (d.running) return true;
+            return false;
+        }
+
+        private void Apply(bool vr)
+        {
+            IsVR = vr && xrRig != null;
             if (xrRig != null) xrRig.SetActive(IsVR);
             if (desktopPlayer != null) desktopPlayer.SetActive(!IsVR);
             ActiveRig = IsVR ? xrRig : desktopPlayer;
@@ -36,10 +55,47 @@ namespace Oncologie.IRL
                 else ActiveRig.transform.SetPositionAndRotation(startPoint.position, startPoint.rotation);
             }
 
-            foreach (var cam in ActiveRig != null ? ActiveRig.GetComponentsInChildren<Camera>(true) : new Camera[0])
+            if (ActiveRig != null)
+                foreach (var cam in ActiveRig.GetComponentsInChildren<Camera>(true))
+                {
+                    var data = cam.GetUniversalAdditionalCameraData();
+                    if (data != null) data.renderPostProcessing = true;
+                }
+
+            if (IsVR)
             {
-                var data = cam.GetUniversalAdditionalCameraData();
-                if (data != null) data.renderPostProcessing = true;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+
+        private IEnumerator Start()
+        {
+            // Via Link start OpenXR soms net ná Awake: blijf even controleren en schakel alsnog over naar VR.
+            float t = 0f;
+            while (!IsVR && !forceDesktop && t < 6f)
+            {
+                if (XRActive())
+                {
+                    Debug.Log("[PlayerRigSelector] Headset gedetecteerd na opstart: overschakelen naar XR Origin.");
+                    Apply(true);
+                    break;
+                }
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            if (!IsVR) yield break;
+
+            // De XR Interaction Simulator (auto in de editor) zou de echte controllers overschrijven.
+            for (int i = 0; i < 3; i++)
+            {
+                foreach (var tr in FindObjectsByType<Transform>(FindObjectsInactive.Include))
+                    if (tr != null && tr.parent == null && (tr.name.Contains("XR Interaction Simulator") || tr.name.Contains("XR Device Simulator")))
+                    {
+                        Debug.Log("[PlayerRigSelector] Headset actief: simulator uitgeschakeld (" + tr.name + ")");
+                        Destroy(tr.gameObject);
+                    }
+                yield return null;
             }
         }
 

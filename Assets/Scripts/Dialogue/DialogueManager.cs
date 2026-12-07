@@ -138,12 +138,13 @@ namespace Oncologie.Dialogue
                 onLineStarted?.Invoke(line);
 
                 // 2. Speel eventuele voice-over clip
-                float duration = line.displayDuration;
+                float duration = line.displayDuration * Oncologie.UI.SubtitleView.ReadingTimeMultiplier;
+                if (line.voiceClip == null) line.voiceClip = VoiceLibrary.Find(line.speakerName, line.subtitleText);
                 if (line.voiceClip != null && voiceAudioSource != null)
                 {
                     voiceAudioSource.clip = line.voiceClip;
                     voiceAudioSource.Play();
-                    duration = Mathf.Max(line.voiceClip.length, line.displayDuration);
+                    duration = Mathf.Max(line.voiceClip.length, duration);
                 }
 
                 // 3. Wacht tot de lijn klaar is (of geskipt wordt)
@@ -162,9 +163,10 @@ namespace Oncologie.Dialogue
                 yield return new WaitForSeconds(line.pauseAfter);
             }
 
+            // Eerst vrijgeven: start een callback meteen een nieuwe reeks, dan mag die niet daarna op null gezet worden.
+            _currentDialogueRoutine = null;
             onSequenceFinished?.Invoke(seq.sequenceKey);
             onComplete?.Invoke();
-            _currentDialogueRoutine = null;
         }
 
         public static readonly Color LucColor = new Color(0.45f, 0.8f, 1.0f);
@@ -184,8 +186,8 @@ namespace Oncologie.Dialogue
         private static DialogueLine Narrator(string text, float d) => new DialogueLine("Verteller", NarratorColor, text, d);
 
         /// <summary>
-        /// Alle dialogen van de IRL-keuken (Vlaamse tussentaal). Audio kan later per regel in de Inspector
-        /// gekoppeld worden; codes zoals LUC_01 kunnen als bestandsnaam dienen.
+        /// Alle dialogen van de IRL-keuken (Vlaamse tussentaal). De voice-over wordt automatisch gevonden
+        /// (VoiceLibrary, Resources/Voices). "Jij"-regels zijn bewust zonder stem: dat zijn de woorden van de speler.
         /// </summary>
         public void InitializeDefaultStorylines()
         {
@@ -193,7 +195,7 @@ namespace Oncologie.Dialogue
 
             Add("Intro", "Verjaardag van Luc, de speler komt binnen",
                 Luc("Ah, daar zijt ge! Ik dacht al dat ge mijn verjaardag vergeten waart.", 3.8f),
-                Luc("Achtenvijftig, hè. En nog geen enkele dag ziek geweest. Doe mij dat maar eens na.", 4.6f),
+                Luc("Zevenenvijftig, hè. En nog geen enkele dag ziek geweest. Doe mij dat maar eens na.", 4.6f),
                 Luc("Allez, gij hebt de vaste hand. Steekt gij de kaarskes eens aan? De aansteker ligt op tafel.", 5.2f));
 
             Add("Kaarsjes_Herinnering", "Speler steekt de kaarsjes niet aan",
@@ -232,14 +234,34 @@ namespace Oncologie.Dialogue
                 Luc("Zie ge wel. Weg ermee. Nog een jaar kiplekker!", 3.8f),
                 Narrator("De brief belandt in de vuilbak. Luc voelt niets, dus hij denkt dat er niets is.", 5.5f));
 
+            Add("Keuze_B_Uitstel", "Eerste keer: envelop aan Luc gegeven, maar hij stelt het uit",
+                Me("Papa, doe die test. Het is gratis en het duurt maar vijf minuten.", 4.5f),
+                Luc("Ja, ja… Ik doe hem wel. Later. Eerst taart, hè.", 4.2f),
+                Narrator("Luc legt de brief op de kast. Later wordt nooit.", 4.5f));
+
+            Add("Tweede_Kans", "Terug naar de verjaardag, na de zwarte kamer",
+                Narrator("Terug naar zijn verjaardag. Deze keer weet jij wat er kan gebeuren.", 5.0f),
+                Luc("Wat kijkt gij zo? 't Is feest, hè!", 3.2f),
+                Narrator("De envelop hangt nog op de koelkast. Geef hem aan Luc, en laat niet los.", 5.0f));
+
+            Add("Keuze_B_Tweede", "Tweede kans: envelop aan Luc gegeven",
+                Me("Papa, ik meen het. Doe die test. Vijf minuten. Voor mij.", 4.5f),
+                Luc("…Gij laat het niet los, hè. Goed dan. Voor u. Ik doe hem deze week nog.", 5.2f));
+
+            // ---- Tweede kans: samen de test doen (TestKitActivity)
+            Add("Test_Intro", "Luc wil de test meteen doen",
+                Luc("Allez dan. Maar dan doen we hem nu, voor ik het weer vergeet. Toon gij maar hoe dat moet.", 5.2f));
+            Add("Test_1", "Stap 1", Narrator("Open de omslag met de test.", 3.0f));
+            Add("Test_2", "Stap 2", Narrator("Draai het blauwe dopje van het buisje. Daaraan zit een staafje.", 4.2f));
+            Add("Test_3", "Stap 3", Narrator("Prik met het staafje een paar keer in het staal, op het opvangpapier.", 4.6f));
+            Add("Test_4", "Stap 4", Narrator("Steek het staafje terug in het buisje en klik het goed dicht.", 4.2f));
+            Add("Test_5", "Stap 5", Narrator("Schrijf de datum op het etiket en steek het buisje in de antwoordomslag.", 4.6f));
+            Add("Test_Klaar", "De test is klaar",
+                Luc("Was dat het? Vijf minuten, hè. Morgen gaat hij in de brievenbus.", 4.4f));
+
             Add("Keuze_A_Niets", "Speler deed niets",
                 Luc("Laat die brief maar hangen. Taart!", 3.0f),
                 Narrator("De brief blijft hangen. Niets doen is ook een keuze.", 4.5f));
-
-            Add("Keuze_B_Aandringen", "Envelop aan Luc gegeven",
-                Me("Papa, doe die test. Het is gratis en het duurt maar vijf minuten.", 4.5f),
-                Luc("Gij laat het niet los, hè… Goed dan. Voor u. Ik doe hem deze week nog.", 5.2f),
-                Narrator("Luc doet de test. Maar wat zou die test eigenlijk kunnen vinden?", 4.8f));
 
             Add("Einde_Slecht", "Drie jaar later: de brief bleef liggen",
                 Narrator("Luc had nergens last van. Tot hij buikpijn kreeg die niet meer overging.", 5.5f),
