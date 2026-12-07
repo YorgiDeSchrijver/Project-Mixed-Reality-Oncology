@@ -4,12 +4,15 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
 
 /// <summary>
-/// Toont een ColonQuestion als zwevend paneel voor de speler en laat kiezen door te KIJKEN:
-/// blijf even naar een antwoord kijken (de kaart vult zich) om het te kiezen. Werkt zonder controllers,
-/// ook in de editor met de XR Interaction Simulator. In de editor kan het ook met de toetsen 1-4 en Enter.
+/// Toont een ColonQuestion als zwevend paneel voor de speler en laat kiezen door te KLIKKEN:
+/// richt met een VR-controller (een lichtstraal toont waarop) en druk op de trekker of A/X.
+/// Beide controllers werken; ze trillen kort bij het aanwijzen en kiezen. Zonder headset kan het met de muis
+/// (aanwijzen en linksklikken), ook in de editor met de XR Interaction Simulator, of met de toetsen 1-4 en Enter.
 /// Na het antwoord volgt uitleg: bij een fout antwoord vriendelijk waarom het niet klopt en wat wel klopt.
 /// Geen punten, geen afkeuring.
 ///
@@ -29,11 +32,17 @@ public class ColonQuestionPanel : MonoBehaviour
     public float metersPerPixel = 0.0011f;
 
     [Header("Kiezen")]
-    [Tooltip("Seconden kijken om een antwoord te kiezen")]
-    public float dwellSeconds = 1.6f;
     [Tooltip("Pauze na het tonen voor er gekozen kan worden (tegen per ongeluk kiezen)")]
     public float inputDelay = 1.0f;
     public bool allowKeyboard = true;
+    [Tooltip("Ook met de muis aanwijzen en klikken (handig zonder headset)")]
+    public bool allowMouse = true;
+    [Tooltip("Lichtstraal vanuit de controller")]
+    public Color laserColor = new Color(1f, 0.85f, 0.45f, 0.9f);
+    [Tooltip("Hoe ver (m) de straal reikt als hij het paneel niet raakt")]
+    public float laserLength = 1.2f;
+    [Tooltip("Kort trillen bij aanwijzen en kiezen")]
+    public bool haptics = true;
 
     [Header("Tekst")]
     [Tooltip("Inter-Regular SDF (VRTemplateAssets). Leeg = TMP-standaardfont.")]
@@ -84,17 +93,31 @@ public class ColonQuestionPanel : MonoBehaviour
     RectTransform demoDot;
     bool demoOn;
     float demoStart;
-    const string DemoIdleText = "Kijk naar een antwoord tot de kaart vol is";
+    const string DemoIdleText = "Richt op een antwoord en druk op de trekker";
 
     ColonQuestion current;
     Action onDone;
     bool showingFeedback;
     bool infoMode;           // uitlegkaart zonder antwoorden, alleen een knop
     int hover = -1;
-    int blocked = -1;        // waar je al naar keek toen kiezen mogelijk werd: telt pas na even wegkijken
-    bool blockSet;
-    float hoverTime, readyAt, openedAt;
+    float readyAt, openedAt;
     int chosenIndex = -1, correctIndex = -1;
+
+    // aanwijzers: rechter- en linkercontroller (met lichtstraal) en de muis
+    class Pointer
+    {
+        public bool right, isMouse;
+        public LineRenderer laser;
+        public bool valid;          // wijst er nu iets?
+        public Ray ray;
+        public bool hitsPanel;
+        public Vector3 hit;
+        public int target = -1;     // antwoord 0..3, 100 = knop, -1 = niets
+        public bool clicked;
+    }
+    Pointer[] pointers;
+    Pointer hoverPointer;
+    Material laserMaterial;
 
     [Header("Audio-feedback (leeg = zacht procedureel geluid)")]
     public bool playSounds = true;
@@ -123,6 +146,7 @@ public class ColonQuestionPanel : MonoBehaviour
     void OnDestroy()
     {
         if (runtimeTextMaterial != null) Destroy(runtimeTextMaterial);
+        if (laserMaterial != null) Destroy(laserMaterial);
         foreach (var c in ownedClips) if (c != null) Destroy(c);
     }
 
@@ -261,7 +285,7 @@ public class ColonQuestionPanel : MonoBehaviour
         canvas.gameObject.SetActive(true);
         openedAt = Time.time;
         group.alpha = 0f;
-        hover = -1; hoverTime = 0f; readyAt = Time.time + inputDelay; blockSet = false;
+        hover = -1; readyAt = Time.time + inputDelay;
         StyleButton(false, 0f);
     }
 
@@ -279,37 +303,39 @@ public class ColonQuestionPanel : MonoBehaviour
         if (demoOn) AnimateDemo(Time.time - demoStart);
 
         int keyPick = allowKeyboard ? KeyboardPick() : -1;
-        int target = -1;
-        if (Time.time >= readyAt)
-        {
-            target = GazeTarget();
-            // Alleen bij de antwoorden: wat al onder je blik lag bij het openen telt pas na even wegkijken
-            // (tegen per ongeluk kiezen). De knop 'Verder' mag meteen vollopen zodra hij actief is,
-            // ook als je er tijdens het lezen al naar keek.
-            if (!showingFeedback)
-            {
-                if (!blockSet) { blocked = target; blockSet = true; }
-                if (target != blocked) blocked = -1;
-                else if (blocked >= 0) target = -1;
-            }
-        }
-        UpdateReticle();
+        UpdatePointers();
+        bool ready = Time.time >= readyAt;
 
-        if (target != hover) { hover = target; hoverTime = 0f; }
-        else if (hover >= 0) hoverTime += Time.deltaTime;
+        // wat aangewezen wordt (eerst de controllers, dan de muis) en wat er deze frame aangeklikt is
+        Pointer pointing = null, clicking = null;
+        foreach (var p in pointers)
+        {
+            if (pointing == null && p.target >= 0) pointing = p;
+            if (clicking == null && p.clicked && p.target >= 0) clicking = p;
+        }
+        int target = ready && pointing != null ? pointing.target : -1;
+        int clicked = ready && clicking != null ? clicking.target : -1;
+
+        if (target != hover)
+        {
+            hover = target;
+            if (hover >= 0) Buzz(pointing, 0.15f, 0.02f);
+        }
+        hoverPointer = pointing;
+        UpdateReticle();
 
         if (!showingFeedback)
         {
             for (int i = 0; i < current.answers.Count && i < MaxAnswers; i++)
-                StyleCard(cards[i], i == hover ? CardState.Hover : CardState.Idle, i == hover ? hoverTime / dwellSeconds : 0f);
-            if (keyPick >= 0 && keyPick < current.answers.Count) Choose(keyPick);
-            else if (hover >= 0 && hoverTime >= dwellSeconds) Choose(hover);
+                StyleCard(cards[i], i == hover ? CardState.Hover : CardState.Idle, 0f);
+            int pick = keyPick >= 0 && keyPick < current.answers.Count ? keyPick : clicked >= 0 && clicked < 100 ? clicked : -1;
+            if (pick >= 0) { Buzz(clicking, 0.5f, 0.06f); Choose(pick); }
         }
         else
         {
             bool onContinue = hover == 100;
-            StyleButton(onContinue, onContinue ? hoverTime / dwellSeconds : 0f);
-            if (keyPick == 99 || (onContinue && hoverTime >= dwellSeconds)) Close();
+            StyleButton(onContinue, 0f);
+            if (keyPick == 99 || clicked == 100) { Buzz(clicking, 0.4f, 0.05f); Close(); }
         }
     }
 
@@ -341,7 +367,7 @@ public class ColonQuestionPanel : MonoBehaviour
         continueLabel.text = "Verder  ›";
         continueRect.gameObject.SetActive(true);
         StyleButton(false, 0f);
-        hover = -1; hoverTime = 0f; readyAt = Time.time + 2.5f; blockSet = false;   // eerst even lezen
+        hover = -1; readyAt = Time.time + 2.5f;   // eerst even lezen
 
         Play(ok ? correctClip : wrongClip);
 
@@ -353,6 +379,7 @@ public class ColonQuestionPanel : MonoBehaviour
         Play(confirmClip);
         SetDemoVisible(false);
         canvas.gameObject.SetActive(false);
+        HideLasers();
         current = null; infoMode = false;
         var cb = onDone; onDone = null;
         cb?.Invoke();
@@ -417,29 +444,32 @@ public class ColonQuestionPanel : MonoBehaviour
         demoCaption.gameObject.SetActive(on);
     }
 
-    // Lus van ~4,5 s: puntje beweegt naar het antwoord, de kaart vult zich, antwoord wordt gekozen, opnieuw.
+    // Lus van ~3,5 s: puntje beweegt naar het antwoord, de kaart licht op, een klik (het puntje knijpt even),
+    // het antwoord is gekozen, opnieuw.
     void AnimateDemo(float t)
     {
-        const float move = 1.0f, pause = 0.3f, chosen = 1.1f, rest = 0.6f;
-        float fillTime = dwellSeconds;
-        float period = move + pause + fillTime + chosen + rest;
+        const float move = 1.0f, aim = 0.6f, click = 0.2f, chosen = 1.1f, rest = 0.6f;
+        float period = move + aim + click + chosen + rest;
         t %= period;
 
         float w = demo.rt.rect.width;
         Vector2 start = new Vector2(-w * 0.38f, 120f);
         Vector2 end = new Vector2(w * 0.05f, 0f);
+        demoDot.localScale = Vector3.one;
 
         if (t < move)
         {
             demoDot.anchoredPosition = Vector2.Lerp(start, end, Mathf.SmoothStep(0f, 1f, t / move));
             StyleCard(demo, CardState.Idle, 0f); demo.label.text = DemoIdleText;
         }
-        else if (t < move + pause + fillTime)
+        else if (t < move + aim + click)
         {
             demoDot.anchoredPosition = end;
-            StyleCard(demo, CardState.Hover, (t - move - pause) / fillTime);
+            StyleCard(demo, CardState.Hover, 0f);
+            float k = (t - move - aim) / click;   // de klik: het puntje knijpt even samen
+            if (k > 0f) demoDot.localScale = Vector3.one * (1f - 0.45f * Mathf.Sin(k * Mathf.PI));
         }
-        else if (t < move + pause + fillTime + chosen)
+        else if (t < move + aim + click + chosen)
         {
             demoDot.anchoredPosition = end;
             StyleCard(demo, CardState.Correct, 0f); demo.label.text = "Gekozen!";
@@ -451,11 +481,112 @@ public class ColonQuestionPanel : MonoBehaviour
         }
     }
 
-    // ================= kijken =================
+    // ================= aanwijzen en klikken =================
 
-    int GazeTarget()
+    void CreatePointers()
     {
-        if (head == null || !GazePoint(out Vector3 p)) return -1;
+        laserMaterial = new Material(WorldUI.OverlayUIMaterial) { name = "QuestionLaser" };   // altijd zichtbaar, ook voor de darmwand
+        laserMaterial.renderQueue = WorldUI.OverlayUIMaterial.renderQueue - 5;              // onder het paneel
+        pointers = new[]
+        {
+            new Pointer { right = true, laser = MakeLaser("StraalRechts") },
+            new Pointer { right = false, laser = MakeLaser("StraalLinks") },
+            new Pointer { isMouse = true }
+        };
+    }
+
+    LineRenderer MakeLaser(string name)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        var lr = go.AddComponent<LineRenderer>();
+        lr.useWorldSpace = true;
+        lr.positionCount = 2;
+        lr.sharedMaterial = laserMaterial;
+        lr.startWidth = 0.006f; lr.endWidth = 0.003f;
+        lr.numCapVertices = 2;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        lr.enabled = false;
+        return lr;
+    }
+
+    void UpdatePointers()
+    {
+        var plane = new Plane(canvas.transform.forward, canvas.transform.position);
+        Pointer mouse = null;
+        foreach (var p in pointers)
+        {
+            p.valid = false; p.hitsPanel = false; p.target = -1; p.clicked = false;
+            if (p.isMouse) { mouse = p; ReadMouse(p); }
+            else ReadController(p);
+
+            if (p.valid && plane.Raycast(p.ray, out float d) && d > 0f && d < 5f)
+            {
+                p.hit = p.ray.GetPoint(d);
+                p.hitsPanel = Contains((RectTransform)canvas.transform, p.hit);
+                p.target = p.hitsPanel ? TargetAt(p.hit) : -1;
+            }
+
+            if (p.laser != null)
+            {
+                p.laser.enabled = p.valid;
+                if (p.valid)
+                {
+                    Vector3 end = p.hitsPanel ? p.hit : p.ray.GetPoint(laserLength);
+                    p.laser.SetPosition(0, p.ray.origin);
+                    p.laser.SetPosition(1, end);
+                    p.laser.startColor = laserColor;
+                    p.laser.endColor = WithA(laserColor, p.hitsPanel ? laserColor.a : 0f);
+                }
+            }
+        }
+        // een muisklik telt niet voor de controllers (de XR-simulator gebruikt de muis ook)
+        if (mouse != null && mouse.clicked)
+            foreach (var p in pointers) if (!p.isMouse) p.clicked = false;
+    }
+
+    // Een controller: de richt-pose (pointer) als die er is, anders de pose van het toestel zelf.
+    // De posities zijn in trackingruimte; de ouder van de camera (Camera Offset) zet ze om naar de wereld.
+    void ReadController(Pointer p)
+    {
+        var c = p.right ? XRController.rightHand : XRController.leftHand;
+        if (c == null || !c.added || head == null) return;
+        if (c.isTracked != null && !c.isTracked.isPressed) return;
+
+        var position = c.TryGetChildControl<Vector3Control>("pointerPosition") ?? c.devicePosition;
+        var rotation = c.TryGetChildControl<QuaternionControl>("pointerRotation") ?? c.deviceRotation;
+        if (position == null || rotation == null) return;
+
+        Vector3 origin = position.ReadValue();
+        Quaternion q = rotation.ReadValue();
+        if (q.x == 0f && q.y == 0f && q.z == 0f && q.w == 0f) return;   // nog geen tracking
+        Transform space = head.parent;
+        if (space != null) { origin = space.TransformPoint(origin); q = space.rotation * q; }
+        p.ray = new Ray(origin, q * Vector3.forward);
+        p.valid = true;
+
+        p.clicked = WasPressed(c, "triggerPressed") || WasPressed(c, "triggerButton") || WasPressed(c, "primaryButton");
+    }
+
+    static bool WasPressed(InputDevice device, string control)
+    {
+        var b = device.TryGetChildControl<ButtonControl>(control);
+        return b != null && b.wasPressedThisFrame;
+    }
+
+    void ReadMouse(Pointer p)
+    {
+        if (!allowMouse || Mouse.current == null || head == null) return;
+        var cam = head.GetComponent<Camera>();
+        if (cam == null) return;
+        p.ray = cam.ScreenPointToRay(Mouse.current.position.ReadValue());
+        p.valid = true;
+        p.clicked = Mouse.current.leftButton.wasPressedThisFrame;
+    }
+
+    int TargetAt(Vector3 p)
+    {
         if (!showingFeedback)
         {
             for (int i = 0; i < MaxAnswers; i++)
@@ -465,14 +596,17 @@ public class ColonQuestionPanel : MonoBehaviour
         return -1;
     }
 
-    bool GazePoint(out Vector3 p)
+    void Buzz(Pointer p, float amplitude, float seconds)
     {
-        p = Vector3.zero;
-        var plane = new Plane(canvas.transform.forward, canvas.transform.position);
-        var ray = new Ray(head.position, head.forward);
-        if (!plane.Raycast(ray, out float d)) return false;
-        p = ray.GetPoint(d);
-        return true;
+        if (!haptics || p == null || p.isMouse) return;
+        var c = (p.right ? XRController.rightHand : XRController.leftHand) as XRControllerWithRumble;
+        if (c != null) c.SendImpulse(amplitude, seconds);
+    }
+
+    void HideLasers()
+    {
+        if (pointers == null) return;
+        foreach (var p in pointers) if (p.laser != null) p.laser.enabled = false;
     }
 
     static bool Contains(RectTransform rt, Vector3 world)
@@ -481,12 +615,15 @@ public class ColonQuestionPanel : MonoBehaviour
         return rt.rect.Contains(new Vector2(local.x, local.y));
     }
 
+    // Het puntje toont waar de straal (of de muis) het paneel raakt
     void UpdateReticle()
     {
-        if (head != null && GazePoint(out Vector3 p) && Contains((RectTransform)canvas.transform, p))
+        Pointer p = hoverPointer;
+        if (p == null) foreach (var q in pointers) if (q.hitsPanel && !q.isMouse) { p = q; break; }
+        if (p != null && p.hitsPanel)
         {
             reticle.gameObject.SetActive(true);
-            reticle.position = p;
+            reticle.position = p.hit;
         }
         else reticle.gameObject.SetActive(false);
     }
@@ -597,8 +734,9 @@ public class ColonQuestionPanel : MonoBehaviour
         demoDot = MakeDot(demo.rt, 0.9f);
         SetDemoVisible(false);
 
-        // kijkpuntje
+        // puntje waar de straal het paneel raakt, en de aanwijzers zelf
         reticle = MakeDot(root, 1f);
+        CreatePointers();
     }
 
     Card MakeCard(Transform parent, string letter, int fontSize)
