@@ -7,8 +7,9 @@ using UnityEngine.Events;
 ///  1. toont het model alleen als de speler dichtbij is (zuinig op de Quest),
 ///  2. vuurt events af als je nadert, aankomt en eraan blijft kijken,
 ///  3. speelt (optioneel) de uitleg af: audio en/of ondertitel,
-///  4. laat de poliep gloeien tot je hem bekeken hebt, zodat je weet waar je naartoe moet kijken.
-///     De gloed klopt sneller en feller terwijl je kijkt, en dooft uit zodra het moment start.
+///  4. omlijnt de poliep waar de speler nu naartoe moet (de eerstvolgende die nog niet bekeken is) met een
+///     gloeiende rand, ook zichtbaar door de darmwand heen. De rand klopt sneller en feller terwijl je kijkt
+///     en dooft uit zodra het moment start; dan gaat hij over naar de volgende poliep.
 /// Wordt meestal automatisch aangemaakt door PolypStations.
 /// </summary>
 public class PolypStation : MonoBehaviour
@@ -45,12 +46,12 @@ public class PolypStation : MonoBehaviour
     [Tooltip("Krijgt de infoText mee, bv. koppelen aan TMP_Text.SetText")]
     public UnityEvent<string> onInfoText;
 
-    [Header("Gloed (lokt de blik)")]
-    [Tooltip("Een zachte, kloppende gloed rond de poliep tot je hem bekeken hebt")]
+    [Header("Omlijning (lokt de blik)")]
+    [Tooltip("Gloeiende rand rond de poliep waar de speler naartoe moet, ook door de wand zichtbaar")]
     public bool glow = true;
     public Color glowColor = new Color(1f, 0.78f, 0.4f, 1f);
-    [Tooltip("Grootte van de gloed ten opzichte van de poliep")]
-    public float glowScale = 1.5f;
+    [Tooltip("Dikte van de rand per meter afstand (blijft zo op elke afstand even dik)")]
+    public float glowThickness = 0.006f;
 
     [Header("Events")]
     public UnityEvent onApproach;
@@ -64,10 +65,16 @@ public class PolypStation : MonoBehaviour
     bool everInspected;          // na de eerste keer bekijken gloeit hij niet meer
     float gazeTimer;
     Vector3 gazeLocal;
-    Transform halo;
-    Material haloMaterial;
-    float haloSize, haloFade;
+    readonly System.Collections.Generic.List<GameObject> outline = new System.Collections.Generic.List<GameObject>();
+    Material outlineMaterial;
+    float outlineFade;
+    static Material outlineMask;   // gedeeld: tekent niets, markeert alleen de vorm
+    static readonly System.Collections.Generic.List<PolypStation> all = new System.Collections.Generic.List<PolypStation>();
     static readonly int ColorId = Shader.PropertyToID("_Color");
+    static readonly int ThicknessId = Shader.PropertyToID("_Thickness");
+
+    void OnEnable() { if (!all.Contains(this)) all.Add(this); }
+    void OnDisable() { all.Remove(this); }
 
     public float StationDistance => stationDistance;
 
@@ -85,54 +92,77 @@ public class PolypStation : MonoBehaviour
                 Bounds b = rs[0].bounds;
                 for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
                 gazeLocal = transform.InverseTransformPoint(b.center);
-                if (glow) CreateHalo(b);
+                if (glow) CreateOutline();
             }
         }
     }
 
-    // Doorschijnende bol met een gloeiende rand (zelfde shader als de cellen; geen textures, geen lampen)
-    void CreateHalo(Bounds b)
+    // Twee kopieën van elk poliepmodel: één markeert de vorm (onzichtbaar), de andere tekent de rand erbuiten.
+    // Niet onder het model gehangen: dat wordt van ver verborgen, de rand moet dan nog zichtbaar zijn.
+    void CreateOutline()
     {
-        var shader = Resources.Load<Shader>("ColonCell");
-        if (shader == null) return;
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        go.name = "PoliepGloed";
-        Destroy(go.GetComponent<Collider>());
-        halo = go.transform;
-        halo.SetParent(transform, true);   // niet onder het model: dat wordt verborgen en nagebootst in het poliep-moment
-        halo.position = b.center;
-        haloSize = Mathf.Max(b.size.x, b.size.y, b.size.z) * glowScale;
-        halo.localScale = Vector3.one * haloSize / Mathf.Max(1e-4f, transform.lossyScale.x);
-        haloMaterial = new Material(shader);
-        haloMaterial.SetFloat("_Wobble", 0.03f);
-        var r = go.GetComponent<MeshRenderer>();
-        r.sharedMaterial = haloMaterial;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows = false;
-        go.SetActive(false);
+        var maskShader = Resources.Load<Shader>("PolypOutlineMask");
+        var lineShader = Resources.Load<Shader>("PolypOutline");
+        if (maskShader == null || lineShader == null || modelRoot == null) return;
+        if (outlineMask == null) outlineMask = new Material(maskShader) { name = "PoliepOmlijningMasker" };
+        outlineMaterial = new Material(lineShader) { name = "PoliepOmlijning" };
+
+        foreach (var mf in modelRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null) continue;
+            outline.Add(Copy(mf, "PoliepOmlijningMasker", outlineMask));
+            outline.Add(Copy(mf, "PoliepOmlijning", outlineMaterial));
+        }
     }
 
-    void UpdateHalo(bool visible)
+    GameObject Copy(MeshFilter source, string name, Material material)
     {
-        if (halo == null) return;
-        // zacht in- en uitfaden; na het bekijken dooft hij uit
-        haloFade = Mathf.MoveTowards(haloFade, visible && !everInspected ? 1f : 0f, Time.deltaTime * 1.5f);
-        bool on = haloFade > 0.001f;
-        if (halo.gameObject.activeSelf != on) halo.gameObject.SetActive(on);
+        var go = new GameObject(name);
+        go.transform.SetParent(source.transform, false);
+        go.transform.SetParent(transform, true);    // zelfde plek in de wereld, maar los van het model
+        go.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+        var r = go.AddComponent<MeshRenderer>();
+        var mats = new Material[source.sharedMesh.subMeshCount];
+        for (int i = 0; i < mats.Length; i++) mats[i] = material;
+        r.sharedMaterials = mats;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+        r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        go.SetActive(false);
+        return go;
+    }
+
+    // De poliep waar de speler nu naartoe moet: de eerstvolgende langs het pad die nog niet bekeken is
+    bool IsNextTarget()
+    {
+        if (everInspected || !distanceKnown) return false;
+        foreach (var s in all)
+            if (s != this && !s.everInspected && s.distanceKnown && s.stationDistance < stationDistance) return false;
+        return true;
+    }
+
+    void UpdateOutline()
+    {
+        if (outline.Count == 0) return;
+        // zacht in- en uitfaden; na het bekijken dooft hij uit en gaat hij over naar de volgende poliep
+        outlineFade = Mathf.MoveTowards(outlineFade, IsNextTarget() ? 1f : 0f, Time.deltaTime * 1.5f);
+        bool on = outlineFade > 0.001f;
+        if (outline[0].activeSelf != on) foreach (var go in outline) go.SetActive(on);
         if (!on) return;
 
-        // klopt rustig; terwijl je kijkt sneller en feller, als teken dat het werkt
-        float looking = gazeSeconds > 0f ? Mathf.Clamp01(gazeTimer / gazeSeconds) : 0f;
+        // klopt rustig; terwijl je kijkt sneller, feller en dikker, als teken dat het werkt
+        float looking = arrived && gazeSeconds > 0f ? Mathf.Clamp01(gazeTimer / gazeSeconds) : 0f;
         float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (2.2f + 5f * looking));
         Color c = glowColor;
-        c.a = haloFade * (0.45f + 0.35f * pulse + 0.4f * looking);
-        haloMaterial.SetColor(ColorId, c);
-        halo.localScale = Vector3.one * haloSize * (1f + 0.07f * pulse - 0.12f * looking) / Mathf.Max(1e-4f, transform.lossyScale.x);
+        c.a = outlineFade * (0.55f + 0.35f * pulse + 0.3f * looking);
+        outlineMaterial.SetColor(ColorId, c);
+        outlineMaterial.SetFloat(ThicknessId, glowThickness * (1f + 0.25f * pulse + 0.5f * looking));
     }
 
     void OnDestroy()
     {
-        if (haloMaterial != null) Destroy(haloMaterial);
+        if (outlineMaterial != null) Destroy(outlineMaterial);
     }
 
     void Update()
@@ -153,7 +183,7 @@ public class PolypStation : MonoBehaviour
             bool show = delta <= showDistance;
             if (modelRoot.gameObject.activeSelf != show) modelRoot.gameObject.SetActive(show);
         }
-        UpdateHalo(modelRoot == null || modelRoot.gameObject.activeSelf);
+        UpdateOutline();
 
         if (!approached && delta <= approachDistance) { approached = true; onApproach?.Invoke(); }
 
