@@ -173,7 +173,12 @@ namespace Oncologie.Core
             if (marcCard != null) marcCard.armed = true;
             t = 0;
             while (t < exploreTime && !_marcSeen) { t += Time.deltaTime; yield return null; }
-            if (_marcSeen) yield return Seq("Marc");
+            if (_marcSeen)
+            {
+                // Ontwapenen, anders speelt de envelop-lus hieronder "Marc" meteen een tweede keer af.
+                if (marcCard != null) marcCard.armed = false;
+                yield return Seq("Marc");
+            }
 
             // --- De envelop ---
             if (luc != null) luc.PlayGesture("Dismiss", 9.6f);       // "Ik voel mij kiplekker. Wat moet ik daarmee?"
@@ -305,6 +310,8 @@ namespace Oncologie.Core
             if (candles != null) candles.ExtinguishAll();
             if (luc != null) luc.gameObject.SetActive(good);
             if (infoCard != null) infoCard.SetActive(false);
+            // De klok staat in de scène standaard aan: pas klikbaar na het einde, anders kan je het einde overslaan.
+            if (rewindClock != null) rewindClock.SetClickable(false);
             SetDaylight(good);
             if (!good) EnableGreyGrade();
 

@@ -31,7 +31,8 @@ namespace Oncologie.VR
         private XROrigin _xrOrigin;
         private CharacterController _characterController;
         private Camera _xrCamera;
-        private Vector3 _lastCameraPosition;
+        /// <summary>Hoofdpositie in de ruimte van de origin: verandert alleen door fysiek bewegen, niet door joystick/teleport/draaien.</summary>
+        private Vector3 _lastCamInOrigin;
         private bool _isInitialized = false;
 
         private void Awake()
@@ -58,7 +59,7 @@ namespace Oncologie.VR
             if (_xrOrigin != null && _xrOrigin.Camera != null)
             {
                 _xrCamera = _xrOrigin.Camera;
-                _lastCameraPosition = _xrCamera.transform.position;
+                _lastCamInOrigin = CamInOrigin();
                 _isInitialized = true;
                 UpdateCapsuleDimensions();
             }
@@ -72,69 +73,67 @@ namespace Oncologie.VR
                 if (!_isInitialized) return;
             }
 
-            // 1. Synchroniseer capsulehoogte en middelpunt met het hoofd
-            UpdateCapsuleDimensions();
-
-            // 2. Fysieke room-scale verplaatsing afhandelen met botsingsdetectie
+            // 1. Fysieke room-scale verplaatsing afhandelen met botsingsdetectie
+            //    (eerst: de capsule staat dan nog op de hoofdpositie van vorig frame)
             ProcessRoomScaleMovement();
+
+            // 2. Synchroniseer capsulehoogte en middelpunt met het hoofd
+            UpdateCapsuleDimensions();
 
             // 3. Grondklemming toepassen als de speler niet al via gravity valt
             ApplyGroundStick();
         }
 
+        private Vector3 CamInOrigin() => transform.InverseTransformPoint(_xrCamera.transform.position);
+
         private void UpdateCapsuleDimensions()
         {
             if (_xrOrigin == null || _characterController == null || _xrCamera == null) return;
 
-            // Camera hoogte in de lokale ruimte van de origin
-            float cameraHeight = Mathf.Clamp(_xrCamera.transform.localPosition.y, minHeight, maxHeight);
+            // Hoofdpositie t.o.v. de origin (de vloer), zowel bij "Floor" als bij "Device" tracking
+            Vector3 head = CamInOrigin();
+            float cameraHeight = Mathf.Clamp(head.y, minHeight, maxHeight);
             _characterController.height = cameraHeight;
 
-            // Capsule center afstemmen op lokale X en Z van de camera, met Y op halve hoogte
-            Vector3 center = new Vector3(
-                _xrCamera.transform.localPosition.x,
-                (cameraHeight * 0.5f) + _characterController.skinWidth,
-                _xrCamera.transform.localPosition.z
-            );
-            _characterController.center = center;
+            // Capsule center onder het hoofd, met Y op halve hoogte
+            _characterController.center = new Vector3(head.x, (cameraHeight * 0.5f) + _characterController.skinWidth, head.z);
         }
 
         private void ProcessRoomScaleMovement()
         {
             if (_characterController == null || !_characterController.enabled) return;
 
-            Vector3 currentCamPos = _xrCamera.transform.position;
-            Vector3 cameraDelta = currentCamPos - _lastCameraPosition;
+            // Alleen FYSIEK bewegen telt. Joystick-locomotie verplaatst de origin zelf al via dezelfde
+            // CharacterController; meten in wereldruimte zou die beweging een tweede keer uitvoeren (dubbele snelheid).
+            Vector3 camNow = CamInOrigin();
+            Vector3 localDelta = camNow - _lastCamInOrigin;
+            localDelta.y = 0f;
 
-            // Als de verplaatsing in 1 frame groter is dan 1.5 meter, is het een teleportatie (geen fysieke stap)
-            if (cameraDelta.sqrMagnitude > 2.25f)
+            // Sprong van meer dan 1.5 meter in 1 frame: herkalibratie van de tracking, geen echte stap
+            if (localDelta.sqrMagnitude > 2.25f) { _lastCamInOrigin = camNow; return; }
+
+            // Kleine bewegingen eerst optellen: de CharacterController negeert verplaatsingen onder minMoveDistance,
+            // en dan zou trage hoofdbeweging (leunen) elk frame teruggeduwd worden.
+            float minStep = Mathf.Max(0.002f, _characterController.minMoveDistance * 2f);
+            if (localDelta.sqrMagnitude >= minStep * minStep)
             {
-                _lastCameraPosition = currentCamPos;
-                return;
-            }
+                _lastCamInOrigin = camNow;
 
-            Vector3 horizontalDelta = new Vector3(cameraDelta.x, 0f, cameraDelta.z);
+                // Capsule nog op de oude hoofdpositie zetten en van daaruit de stap proberen
+                Vector3 oldHead = camNow - localDelta;
+                _characterController.center = new Vector3(oldHead.x, _characterController.center.y, oldHead.z);
 
-            // Als de speler in zijn kamer fysiek meer dan 0.5 mm beweegt
-            if (horizontalDelta.sqrMagnitude > 0.0000025f)
-            {
+                Vector3 worldDelta = transform.TransformVector(localDelta);
                 Vector3 originPosBefore = transform.position;
-
-                // Voer de fysieke beweging uit via de CharacterController zodat PhysX muren respecteert
-                _characterController.Move(horizontalDelta);
-
-                // Bereken of we tegen een muur stootten
+                _characterController.Move(worldDelta);
                 Vector3 actualMoved = transform.position - originPosBefore;
-                Vector3 blockedDistance = horizontalDelta - actualMoved;
 
-                // Als een muur de doorgang blokkeerde, corrigeer de Origin zodat het hoofd niet door de muur dringt
-                if (blockedDistance.sqrMagnitude > 0.0000025f)
-                {
-                    transform.position -= blockedDistance;
-                }
+                // Move() was enkel een test. Het hoofd is fysiek al worldDelta verschoven, dus de origin hoort netto
+                // (actualMoved - worldDelta) te verschuiven: vrij lopen = origin blijft staan,
+                // tegen een muur = het hoofd stopt aan de muur (of glijdt erlangs).
+                transform.position = originPosBefore + (actualMoved - worldDelta);
+                Physics.SyncTransforms(); // anders overschrijft de CharacterController deze verschuiving bij de volgende Move
             }
-
-            _lastCameraPosition = _xrCamera.transform.position;
         }
 
         private void ApplyGroundStick()
