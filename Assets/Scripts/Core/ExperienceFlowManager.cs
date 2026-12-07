@@ -369,10 +369,10 @@ namespace Oncologie.Core
         private Vector3 KitSpot(out Vector3 towardPlayer)
         {
             var cam = WorldUI.MainCamera();
-            Vector3 player = cam != null ? cam.transform.position : new Vector3(0.1f, 1.6f, -1.55f);
+            Vector3 player = cam != null ? cam.transform.position : new Vector3(-0.1f, 1.6f, -1.6f);
             var top = GameObject.Find("Table_Top");
             Bounds b = top != null && top.GetComponent<Renderer>() != null ? top.GetComponent<Renderer>().bounds
-                                                                               : new Bounds(new Vector3(0.1f, 0.76f, -0.15f), new Vector3(1.4f, 0.02f, 0.9f));
+                                                                               : new Bounds(new Vector3(-0.1f, 0.76f, 0f), new Vector3(1.4f, 0.02f, 0.9f));
             Vector3 p = b.ClosestPoint(new Vector3(player.x, b.max.y, player.z));
             p = Vector3.MoveTowards(p, new Vector3(b.center.x, b.max.y, b.center.z), 0.25f); // iets van de rand af
             p.y = b.max.y + 0.001f;

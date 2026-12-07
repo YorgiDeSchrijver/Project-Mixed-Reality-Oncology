@@ -13,6 +13,19 @@ Lees eerst: dit bestand, `docs/open_plan_sketch.svg`, `docs/neon_woonkamer_brief
 - Het gebruikerswerk: "kill your darlings" mag, maar **eerst schetsen, dan bouwen** (bevestigd werkpatroon).
 - Ontwerpregel van de gebruiker: geen gimmicks; elke keuze moet het verhaal dienen en herkenbaar zijn (zie memory).
 
+## Update (7 december 2026, later): verbouwing gebouwd
+Branch `feature/open-plan-kitchen` (bovenop `feature/kitchen-polish`, PR #12). Gebouwd en nagekeken met renders:
+- `IRLKitchenBuilder`: kamer x −4.5..4.0, z −2.5..2.5. Keukenblokken in een lokaal "frame" (achtermuur, linkermuur,
+  koelkast, eiland), zodat de oude maten herbruikbaar bleven. Onzichtbare muur `Grens_Woonkamer` op x 1.6 (1 m hoog,
+  zodat een klik-straal naar de hond erover kan). Skybox gedraaid (`SkyRotation` = 90) zodat je door beide ramen groen ziet.
+- `KitchenPropsDresser`: alle 17 Woonkamer-props + Props_Neon op de nieuwe plekken. De Woonkamer-FBX's vonden hun palet
+  niet (wit): ze krijgen het materiaal van Props_Neon. Trap geschaald (0.75 in x, steile trap) en gespiegeld (leuning aan de kamerkant).
+- Hond: `Hond.controller` (6 states, lus op Slapen/Staan_Kwispel/Aai/Liggen_Moe) + `IRL/DogBehaviour.cs`
+  (slapen → kop op → opstaan → kwispelen als je dichtbij komt; aaien met de hand of een klik; moe liggen voor de
+  lege fauteuil zolang Set_Grey aan staat). `PropSetFollower` wisselt jonge ↔ oude hond met Set_Grey/Set_Future.
+- `KitchenTimelapse`: kalender + wijzers volgen de richting van de klok (nu achtermuur); geesten verplaatst.
+- Nog niet getest: in play mode / op de Quest (aaien in VR, haptiek), en of de speler de koelkast vindt vanaf de start.
+
 ## Status (7 december 2026)
 - **Niets gecommit.** Branch `feature/luc-model-xray`. Ongecommit werk uit deze sessie (allemaal getest op compileren, en de keuken met renders):
   - Ondertitels/hints groter + VR lazy-follow (`IRL/HintDisplay.cs`).

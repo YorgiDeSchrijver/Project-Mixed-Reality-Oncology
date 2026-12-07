@@ -16,7 +16,7 @@ namespace Oncologie.Core
     {
         // Moeten overeenkomen met de scènenamen in Build Settings.
         public const string IrlScene = "IRL_Kitchen";
-        public const string DefaultColonScene = "DevScene - Lowie";
+        public const string DefaultColonScene = "Colon_Cellmoment_Walk";
 
         /// <summary>Darmscène die geladen wordt. Instelbaar via ExperienceFlowManager (Inspector: "Colon Scene").</summary>
         public static string ColonScene { get; set; } = DefaultColonScene;
