@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using Oncologie.Dialogue;
 using Oncologie.IRL;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -33,6 +35,8 @@ public class ColonCellMoment : MonoBehaviour
     [Header("Wereld")]
     [Tooltip("Hoe de abstracte wereld rond de poliep eruitziet")]
     public WorldStyle worldStyle = WorldStyle.Tissue;
+    [Tooltip("Een verteller zegt waar je bent en leest de uitleg bij elk kijkpunt voor (ondertitel + stem)")]
+    public bool narrate = true;
 
     [Header("Overgang")]
     [Tooltip("Seconden om naar donker te gaan (en weer terug)")]
@@ -234,7 +238,59 @@ public class ColonCellMoment : MonoBehaviour
     StageTexts Texts => stageTexts[Mathf.Clamp(shownStage - 1, 0, stageTexts.Length - 1)];
 
     /// <summary>Zolang dit waar is, wacht ColonStory met de vraag.</summary>
-    bool StillExploring() => enabled && stage > 0 && (phase != Phase.Inside || (found < PointCount && time < maxExploreSeconds));
+    bool StillExploring() => enabled && stage > 0
+        && (phase != Phase.Inside || (found < PointCount && time < maxExploreSeconds) || narrator != null);
+
+    // ---------- verteller (zoals in de keuken: ondertitel + Vlaamse stem uit Resources/Voices) ----------
+    // Elke vaste zin die aan Narrate meegegeven wordt en elke uitleg bij een kijkpunt krijgt automatisch een stem via
+    // Tools/generate_voices.py (sleutel = MD5 van "Verteller|tekst", zie VoiceLibrary).
+    readonly Queue<string> narration = new Queue<string>();
+    Coroutine narrator;
+
+    void Narrate(string text)
+    {
+        if (!narrate || string.IsNullOrEmpty(text)) return;
+        narration.Enqueue(text.Trim());
+        if (narrator == null) narrator = StartCoroutine(NarrateQueue());
+    }
+
+    // Zinnen netjes na elkaar, nooit door elkaar heen
+    IEnumerator NarrateQueue()
+    {
+        while (narration.Count > 0)
+        {
+            string text = narration.Dequeue();
+            float seconds = 1.5f + text.Length * 0.055f;   // leestijd als er (nog) geen stem is
+            var dm = DialogueManager.Instance;
+            if (dm != null)
+                dm.PlaySingleLine(new DialogueLine("Verteller", DialogueManager.NarratorColor, text, seconds - 0.4f) { pauseAfter = 0.2f });
+            yield return new WaitForSeconds(Mathf.Max(seconds, VoiceLibrary.Length("Verteller", text) + 0.6f));
+        }
+        narrator = null;
+    }
+
+    void StopNarration()
+    {
+        narration.Clear();
+        if (narrator != null) { StopCoroutine(narrator); narrator = null; }
+        if (DialogueManager.Instance != null) DialogueManager.Instance.StopCurrent();
+    }
+
+    // De uitleg bij een kijkpunt staat op twee regels; voorlezen als één zin
+    static string Spoken(string text) => string.IsNullOrEmpty(text) ? "" : text.Replace("\n", " ").Trim();
+
+    // Eén zin die zegt waar je bent, per wereld
+    void NarrateWorld()
+    {
+        switch (worldStyle)
+        {
+            case WorldStyle.Cosmos: Narrate("Zo klein zijn cellen: hier lijkt elke cel een ster."); break;
+            case WorldStyle.Bloodstream: Narrate("Je staat nu in het bloed dat langs de darm stroomt."); break;
+            case WorldStyle.Membrane: Narrate("Je staat nu binnenin één cel van de darmwand."); break;
+            default: Narrate("We zoomen in op de darmwand, duizenden keren vergroot. Elk putje is een crypte vol cellen."); break;
+        }
+        Narrate("Kijk rond. Er zijn vier dingen te ontdekken.");
+    }
 
     void Awake()
     {
@@ -495,6 +551,7 @@ public class ColonCellMoment : MonoBehaviour
         if (smallPolyp != null) { smallPolypScale = smallPolyp.localScale; smallPolypPosition = smallPolyp.position; }
 
         BuildDivisions(Setting(chaos));
+        NarrateWorld();
 
         // de cryptenwand hangt af van het stadium: opbouwen nu het beeld nog zwart is
         if (worldStyle == WorldStyle.Tissue)
@@ -507,6 +564,7 @@ public class ColonCellMoment : MonoBehaviour
 
     void Leave()
     {
+        StopNarration();
         if (walking)
         {
             // terug naar de plek in de darm (gebeurt terwijl het beeld zwart is)
@@ -580,6 +638,8 @@ public class ColonCellMoment : MonoBehaviour
             found++;
             p.body.text = Texts.explanations[System.Array.IndexOf(points, p)];
             UpdateHud();
+            Narrate(Spoken(p.body.text));
+            if (found == PointCount) Narrate("Je hebt alles ontdekt. Tijd voor een vraag.");
         }
 
         hud.gameObject.SetActive(!asking);

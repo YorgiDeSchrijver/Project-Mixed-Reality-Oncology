@@ -2,10 +2,11 @@
 Maakt de voice-overs voor de keuken, de tijdsprong en de zwarte kamer.
 
 Leest de regels rechtstreeks uit de C#-bronnen (DialogueManager, KitchenTimelapse, TimelineDirector,
-ColonTransition) en schrijft per regel  Assets/Resources/Voices/Dlg_xxxxxxxx.mp3,
+ColonTransition, ColonCellMoment) en schrijft per regel  Assets/Resources/Voices/Dlg_xxxxxxxx.mp3,
 met xxxxxxxx = eerste 8 tekens van MD5("Spreker|tekst")  (zelfde sleutel als VoiceLibrary.cs).
 "Jij"-regels krijgen bewust geen stem (dat zijn de woorden van de speler).
-De darm-scènes (Lowie) worden niet aangeraakt.
+Van de darm-scènes doet het alleen de verteller in het poliep-moment (ColonCellMoment): de Narrate("...")-zinnen
+en de uitleg bij de kijkpunten (regeleinden worden spaties, net als ColonCellMoment.Spoken).
 
 Gebruik (vanuit de map Project/Oncologie):
     python -m pip install --user edge-tts
@@ -37,7 +38,10 @@ SOURCES = [
     ("Assets/Scripts/IRL/KitchenTimelapse.cs", r'\bSay\(' + STR, "Verteller"),
     ("Assets/Scripts/Timeline/TimelineDirector.cs", r'\bSay\(' + STR, "Verteller"),
     ("Assets/Scripts/IRL/ColonTransition.cs", r'public string line\d\s*=\s*' + STR, "Verteller"),
+    ("Assets/Scripts/Immersion/ColonCellMoment.cs", r'\bNarrate\(' + STR, "Verteller"),
 ]
+# Uitleg bij de kijkpunten van het poliep-moment: alle teksten in de 'explanations = new[] { ... }'-blokken
+CELL_MOMENT = "Assets/Scripts/Immersion/ColonCellMoment.cs"
 FUNC_SPEAKER = {"Luc": "Luc", "Narrator": "Verteller", "Me": "Jij"}
 
 
@@ -65,6 +69,15 @@ def collect():
                 continue
             seen.add(k)
             lines.append((k, speaker, text, rel))
+
+    src = open(os.path.join(ROOT, CELL_MOMENT), encoding="utf-8").read()
+    for block in re.finditer(r'explanations\s*=\s*new\[\]\s*\{(.*?)\}', src, re.S):
+        for m in re.finditer(STR, block.group(1)):
+            text = unescape(m.group(1)).replace("\n", " ").strip()
+            k = key("Verteller", text)
+            if text and k not in seen:
+                seen.add(k)
+                lines.append((k, "Verteller", text, CELL_MOMENT))
     return lines
 
 
