@@ -18,6 +18,9 @@ namespace Oncologie.Dialogue
         [Header("Audio Output")]
         [SerializeField] private AudioSource voiceAudioSource;
 
+        [Tooltip("Uit = alleen ondertitels, de ingesproken stem wordt niet afgespeeld. De tekst blijft even lang staan.")]
+        public bool playVoice = true;
+
         [Tooltip("Laad de dialogen altijd uit code (aanbevolen), zodat oude scènedata ze niet overschrijft.")]
         public bool useScriptLines = true;
 
@@ -142,8 +145,11 @@ namespace Oncologie.Dialogue
                 if (line.voiceClip == null) line.voiceClip = VoiceLibrary.Find(line.speakerName, line.subtitleText);
                 if (line.voiceClip != null && voiceAudioSource != null)
                 {
-                    voiceAudioSource.clip = line.voiceClip;
-                    voiceAudioSource.Play();
+                    if (playVoice)
+                    {
+                        voiceAudioSource.clip = line.voiceClip;
+                        voiceAudioSource.Play();
+                    }
                     duration = Mathf.Max(line.voiceClip.length, duration);
                 }
 

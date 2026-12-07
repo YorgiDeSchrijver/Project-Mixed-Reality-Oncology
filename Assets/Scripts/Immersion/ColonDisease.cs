@@ -53,6 +53,10 @@ public class ColonDisease : MonoBehaviour
     [Tooltip("Seconden waarin het schrikmoment uitdooft")]
     public float shockSeconds = 1.2f;
 
+    [Header("Vignet")]
+    [Tooltip("Voeg automatisch ColonVignette toe (bloedrode rand die groeit naarmate je verder komt)")]
+    public bool addVignette = true;
+
     [Header("Test")]
     [Tooltip("Alle haarden volledig laten opflakkeren, ongeacht waar de speler is")]
     public bool previewFlare = false;
@@ -86,6 +90,7 @@ public class ColonDisease : MonoBehaviour
     void Start()
     {
         if (addScare && GetComponent<ColonScare>() == null) gameObject.AddComponent<ColonScare>();
+        if (addVignette && GetComponent<ColonVignette>() == null) gameObject.AddComponent<ColonVignette>();
         if (rider == null) rider = FindAnyObjectByType<ColonPathRider>();
         if (wall == null) wall = FindAnyObjectByType<ColonWallMotion>();
 
