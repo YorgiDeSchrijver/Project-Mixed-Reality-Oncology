@@ -137,8 +137,10 @@ public class ColonCellMoment : MonoBehaviour
     public Color stroma = new Color(0.78f, 0.42f, 0.6f);
     [Tooltip("Bleke slijmbekercellen in een gezonde crypte")]
     public Color mucin = new Color(0.95f, 0.9f, 0.98f);
-    [Tooltip("Donkere, volle cellen van een ontspoorde crypte")]
-    public Color dysplastic = new Color(0.55f, 0.28f, 0.62f);
+    [Tooltip("Zieke (ontspoorde) cellen in de wand: donkerrood, zoals de tumor elders in het moment")]
+    public Color dysplastic = new Color(0.6f, 0.05f, 0.07f);
+    [Tooltip("Kernen van zieke cellen: bijna zwart")]
+    public Color dysplasticNucleus = new Color(0.07f, 0.01f, 0.02f);
     public Color nucleus = new Color(0.3f, 0.12f, 0.45f);
     public Color nucleolus = new Color(0.12f, 0.04f, 0.22f);
     [Tooltip("Kleine blauwe ontstekingscellen in het bindweefsel")]
@@ -840,7 +842,8 @@ public class ColonCellMoment : MonoBehaviour
             float t = k / (float)TubeRings;
             Vector3 centre = d * (R - 0.035f + t * cryptDepth);
             float radius = r * (1f - 0.18f * t);
-            Color color = Color.Lerp(Color.Lerp(cryptWall, dysplastic * 0.6f, dys * 0.5f), deep, Mathf.Pow(t, 0.8f));
+            // zieke crypten: de binnenwand kleurt roodzwart
+            Color color = Color.Lerp(Color.Lerp(cryptWall, dysplastic * 0.35f, dys * 0.8f), deep, Mathf.Pow(t, 0.8f));
             for (int s = 0; s < WallSegments; s++)
             {
                 float a = s / (float)WallSegments * Mathf.PI * 2f;
@@ -882,7 +885,7 @@ public class ColonCellMoment : MonoBehaviour
 
                 // kernen: bij dysplasie groot en dubbel gestapeld
                 float grow = 1f + 1.2f * dys;
-                Color core = Color.Lerp(nucleus, tumourCore, dys * 0.6f) * shade;
+                Color core = Color.Lerp(nucleus, dysplasticNucleus, dys) * shade;
                 Vector3 basal = centre + w * radius * 0.94f;
                 AddShape(OctaVerts, OctaTris, basal, w * 0.03f * grow, d * 0.04f * grow, tangent * 0.035f * grow, core);
                 if (dys > 0.45f)
