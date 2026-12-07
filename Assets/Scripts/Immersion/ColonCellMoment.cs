@@ -134,7 +134,7 @@ public class ColonCellMoment : MonoBehaviour
 
     [Header("Weefsel zoals onder de microscoop (H&E-kleuring)")]
     [Tooltip("Roze bindweefsel tussen de crypten")]
-    public Color stroma = new Color(0.86f, 0.6f, 0.8f);
+    public Color stroma = new Color(0.78f, 0.42f, 0.6f);
     [Tooltip("Bleke slijmbekercellen in een gezonde crypte")]
     public Color mucin = new Color(0.95f, 0.9f, 0.98f);
     [Tooltip("Donkere, volle cellen van een ontspoorde crypte")]
@@ -151,9 +151,23 @@ public class ColonCellMoment : MonoBehaviour
     public Color reticulum = new Color(0.35f, 0.6f, 0.85f);
     public Color lysosome = new Color(0.98f, 0.82f, 0.35f);
 
+    [Header("Cryptenwand (wereld Tissue)")]
+    [Tooltip("Afstand (m) tussen twee crypten op de wand")]
+    public float cryptSpacing = 1.2f;
+    [Tooltip("Straal (m) van een crypt-opening")]
+    public float cryptRadius = 0.36f;
+    [Tooltip("Hoe diep (m) een crypte de wand in loopt")]
+    public float cryptDepth = 0.9f;
+    [Tooltip("Van welke hoogte tot welke hoogte (graden) de koepel loopt")]
+    public Vector2 wallElevation = new Vector2(-38f, 62f);
+    [Tooltip("Kleur van de binnenkant van een crypte (wordt dieper donkerder)")]
+    public Color cryptWall = new Color(0.5f, 0.2f, 0.42f);
+    [Tooltip("Slijm dat uit gezonde crypten komt")]
+    public Color mucus = new Color(0.88f, 0.9f, 1f, 0.45f);
+
     const int MaxGenerations = 7;
     const int MaxInstances = 1023;   // maximum van DrawMeshInstanced; een volle reeks wordt meteen getekend
-    const int CryptRows = 3, CryptsPerRow = 16, GobletsPerCrypt = 9, StromaCells = 170;
+    const int WallSegments = 14, TubeRings = 5, CellRings = 2, CellsPerRing = 7, EpitheliumNuclei = 8;
     const int Specks = 120, FreeCells = 40, MaxBuds = 4;
     const float TissueRadius = 4.4f;
     const int Polyp = 0, Cells = 1, Behind = 2, Left = 3, PointCount = 4;
@@ -239,7 +253,8 @@ public class ColonCellMoment : MonoBehaviour
         Shader cellShader = Resources.Load<Shader>("ColonCell");
         Shader coreShader = Resources.Load<Shader>("ColonAbstract");
         Shader darkShader = Resources.Load<Shader>("ColonVignette");
-        if (story == null || cam == null || cellShader == null || coreShader == null || darkShader == null)
+        Shader wallShader = Resources.Load<Shader>("ColonWall");
+        if (story == null || cam == null || cellShader == null || coreShader == null || darkShader == null || wallShader == null)
         {
             Debug.LogError("ColonCellMoment: ColonStory, camera of shaders niet gevonden.");
             enabled = false;
@@ -261,6 +276,7 @@ public class ColonCellMoment : MonoBehaviour
         for (int i = 0; i < PointCount; i++) points[i] = CreatePoint(i);
         CreateHud();
         CreateDarkQuad(darkShader);
+        CreateWall(wallShader);
         CollectWorld();
     }
 
@@ -477,6 +493,14 @@ public class ColonCellMoment : MonoBehaviour
         if (smallPolyp != null) { smallPolypScale = smallPolyp.localScale; smallPolypPosition = smallPolyp.position; }
 
         BuildDivisions(Setting(chaos));
+
+        // de cryptenwand hangt af van het stadium: opbouwen nu het beeld nog zwart is
+        if (worldStyle == WorldStyle.Tissue)
+        {
+            BuildWall();
+            wallObject.transform.SetPositionAndRotation(origin, Quaternion.LookRotation(forwardDir, Vector3.up));
+            wallObject.SetActive(true);
+        }
     }
 
     void Leave()
@@ -500,6 +524,7 @@ public class ColonCellMoment : MonoBehaviour
         if (bigPolyp != null) Destroy(bigPolyp.gameObject);
         if (smallPolyp != null) Destroy(smallPolyp.gameObject);
         bigPolyp = smallPolyp = null;
+        if (wallObject != null) wallObject.SetActive(false);
     }
 
     void Walk()
@@ -636,7 +661,7 @@ public class ColonCellMoment : MonoBehaviour
             case WorldStyle.Cosmos: DrawCosmos(now, pressure); break;
             case WorldStyle.Bloodstream: DrawBloodstream(now, pressure); DrawSpecks(now); break;
             case WorldStyle.Membrane: DrawMembrane(now, pressure); break;
-            default: DrawTissue(now, pressure); DrawFreeCells(now); DrawSpecks(now); break;
+            default: DrawMucus(now); DrawFreeCells(now); DrawSpecks(now); break;   // de wand zelf is een vaste mesh
         }
         DrawCluster(now, disorder, maxGeneration, progress);
         DrawBehindAndLeft(now);
@@ -650,81 +675,278 @@ public class ColonCellMoment : MonoBehaviour
         Flush(membranes);
     }
 
-    // Darmslijmvlies zoals onder de microscoop: crypten (rozetten van slijmbekercellen rond een holte)
-    // op roze bindweefsel. Hoger stadium en dicht bij de tumor: de crypten ontsporen (dysplasie).
-    // Een groeiende tumor duwt ze opzij.
-    void DrawTissue(float now, float pressure)
+    // ---------- cryptenwand: een vaste koepel rondom de speler ----------
+    // Darmslijmvlies zoals onder de microscoop, maar in 3D: crypten zijn buisjes die de wand in lopen, bekleed met
+    // slijmbekercellen (kern aan de buitenkant), met een kransje epitheelkernen rond elke opening.
+    // Hoger stadium en dicht bij de tumor (rechts): de crypten ontsporen (dysplasie).
+    // Eén mesh en één draw call; opgebouwd bij het binnengaan, terwijl het beeld zwart is.
+    readonly List<Vector3> wallVertices = new List<Vector3>();
+    readonly List<Vector3> wallNormals = new List<Vector3>();
+    readonly List<Color> wallColors = new List<Color>();
+    readonly List<int> wallTriangles = new List<int>();
+    readonly List<Vector3> cryptDirs = new List<Vector3>();
+    readonly List<Vector3> mucusMouths = new List<Vector3>();   // wereldruimte
+    readonly List<Vector3> mucusOut = new List<Vector3>();
+    GameObject wallObject;
+    Mesh wallMesh;
+    Material wallMaterial;
+
+    static readonly Vector3[] IcoVerts = BuildIcoVerts();
+    static readonly int[] IcoTris =
     {
-        Vector3 pushCentre = origin + rightDir * TissueRadius;
-        float stageSick = (shownStage - 1) / 3f;
-        float cryptRadius = TissueRadius * Mathf.PI / CryptsPerRow * 0.78f;
+        0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+        3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1
+    };
+    static readonly Vector3[] OctaVerts = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+    static readonly int[] OctaTris = { 0,2,4, 2,1,4, 1,3,4, 3,0,4, 2,0,5, 1,2,5, 3,1,5, 0,3,5 };
 
-        for (int row = 0; row < CryptRows; row++)
-            for (int column = 0; column < CryptsPerRow; column++)
-            {
-                int id = row * CryptsPerRow + column;
-                float hash = Mathf.Repeat(id * 0.618034f, 1f);
-                float angle = (column + (row & 1) * 0.5f) / CryptsPerRow * Mathf.PI * 2f;
-                Vector3 outward = forwardDir * Mathf.Cos(angle) + rightDir * Mathf.Sin(angle);
-                float height = (row - (CryptRows - 1) * 0.5f) * cryptRadius * 2.1f;
-                Vector3 centre = origin + outward * TissueRadius + Vector3.up * height;
-
-                Vector3 away = centre - pushCentre;
-                float push = Mathf.Max(0f, 1f - away.magnitude / 1.8f) * pressure;
-                centre += away.normalized * push * 0.6f;
-
-                float dys = Mathf.Clamp01(stageSick * (0.35f + 0.65f * hash) * 0.85f + push * 1.2f);
-                float radius = cryptRadius * (1f + 0.02f * Mathf.Sin(now * 0.9f + id)) * (1f + 0.3f * dys * (hash - 0.3f));
-                DrawCrypt(centre, outward, radius, dys, now, id);
-            }
-
-        // ontstekingscellen in het bindweefsel; meer bij een ziekere darm
-        int lymphocytes = Mathf.RoundToInt(StromaCells * (0.6f + 0.4f * stageSick));
-        for (int i = 0; i < lymphocytes; i++)
+    static Vector3[] BuildIcoVerts()
+    {
+        float p = (1f + Mathf.Sqrt(5f)) * 0.5f;
+        var v = new[]
         {
-            float angle = i * 2.39996f;
-            float height = (Mathf.Repeat(i * 0.7548f, 1f) - 0.5f) * cryptRadius * 6.4f;
-            Vector3 outward = forwardDir * Mathf.Cos(angle) + rightDir * Mathf.Sin(angle);
-            Vector3 position = origin + outward * (TissueRadius + 0.06f) + Vector3.up * height;
-            Add(cores, position, 0.02f + 0.014f * Mathf.Repeat(i * 0.377f, 1f), lymphocyte);
+            new Vector3(-1, p, 0), new Vector3(1, p, 0), new Vector3(-1, -p, 0), new Vector3(1, -p, 0),
+            new Vector3(0, -1, p), new Vector3(0, 1, p), new Vector3(0, -1, -p), new Vector3(0, 1, -p),
+            new Vector3(p, 0, -1), new Vector3(p, 0, 1), new Vector3(-p, 0, -1), new Vector3(-p, 0, 1)
+        };
+        for (int i = 0; i < v.Length; i++) v[i] = v[i].normalized;
+        return v;
+    }
+
+    static float Hash01(int n)
+    {
+        float v = Mathf.Sin(n * 12.9898f) * 43758.5453f;
+        return v - Mathf.Floor(v);
+    }
+
+    void CreateWall(Shader shader)
+    {
+        wallMaterial = new Material(shader);
+        wallMesh = new Mesh { name = "Cryptenwand", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        wallObject = new GameObject("Cryptenwand");
+        wallObject.AddComponent<MeshFilter>().sharedMesh = wallMesh;
+        var r = wallObject.AddComponent<MeshRenderer>();
+        r.sharedMaterial = wallMaterial;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+        r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        wallObject.SetActive(false);
+    }
+
+    void BuildWall()
+    {
+        wallVertices.Clear(); wallNormals.Clear(); wallColors.Clear(); wallTriangles.Clear();
+        cryptDirs.Clear(); mucusMouths.Clear(); mucusOut.Clear();
+
+        // crypten in rijen op gelijke hoogte, per rij zoveel als er passen (lokaal: +z = vooruit, +x = rechts)
+        float step = cryptSpacing / TissueRadius;
+        float bottom = wallElevation.x * Mathf.Deg2Rad, top = wallElevation.y * Mathf.Deg2Rad;
+        int rows = Mathf.Max(1, Mathf.RoundToInt((top - bottom) / (step * 0.866f)));
+        for (int row = 0; row <= rows; row++)
+        {
+            float elevation = Mathf.Lerp(bottom, top, row / (float)rows);
+            int count = Mathf.Max(3, Mathf.RoundToInt(2f * Mathf.PI * Mathf.Cos(elevation) / step));
+            for (int c = 0; c < count; c++)
+            {
+                float azimuth = (c + 0.5f * (row & 1) + (Hash01(row * 131 + c) - 0.5f) * 0.2f) / count * Mathf.PI * 2f;
+                float e = elevation + (Hash01(row * 71 + c * 13) - 0.5f) * step * 0.15f;
+                cryptDirs.Add(new Vector3(Mathf.Sin(azimuth) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(azimuth) * Mathf.Cos(e)));
+            }
+        }
+
+        Quaternion toWorld = Quaternion.LookRotation(forwardDir, Vector3.up);
+        float stageSick = (shownStage - 1) / 3f;
+        for (int i = 0; i < cryptDirs.Count; i++) AddCrypt(i, stageSick, toWorld);
+
+        wallMesh.Clear();
+        wallMesh.SetVertices(wallVertices);
+        wallMesh.SetNormals(wallNormals);
+        wallMesh.SetColors(wallColors);
+        wallMesh.SetTriangles(wallTriangles, 0);
+        wallMesh.RecalculateBounds();
+    }
+
+    // Een punt op de bobbelige koepel (doorlopende golving, zodat aangrenzende tegels precies aansluiten)
+    static Vector3 Surface(Vector3 p)
+    {
+        Vector3 q = p.normalized;
+        float bump = 0.05f * Mathf.Sin(q.x * 6.1f + q.y * 3.7f) * Mathf.Sin(q.z * 5.3f - q.y * 4.1f)
+                   + 0.015f * Mathf.Sin(q.x * 17f + q.z * 13f);
+        return q * (TissueRadius + bump);
+    }
+
+    // Kleur van het slijmvlies op deze plek: vloeiend wisselend, zodat tegels naadloos in elkaar overlopen
+    Color TissueColor(Vector3 p)
+    {
+        Vector3 q = p.normalized;
+        float v = 0.9f + 0.1f * Mathf.Sin(q.x * 4.3f + q.z * 3.1f) * Mathf.Sin(q.y * 5.7f - q.x * 2.2f);
+        return stroma * v;
+    }
+
+    void AddCrypt(int i, float stageSick, Quaternion toWorld)
+    {
+        const float R = TissueRadius;
+        Vector3 d = cryptDirs[i];
+        Vector3 t1 = Vector3.Cross(Vector3.up, d);
+        t1 = t1.sqrMagnitude > 1e-4f ? t1.normalized : Vector3.right;
+        Vector3 t2 = Vector3.Cross(d, t1);
+        float hash = Hash01(i * 7 + 3);
+
+        // de tumor zit rechts, bij de delende cellen: daar en bij hogere stadia ontsporen de crypten
+        float near = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.95f, d.x));
+        float dys = Mathf.Clamp01(stageSick * (0.3f + 0.7f * hash) * 0.8f + near * (0.1f + stageSick));
+        float r = cryptRadius * (1f + 0.15f * (hash - 0.5f)) * (1f - 0.2f * dys);
+        Color lip = Color.Lerp(stroma, Color.white, 0.18f);
+
+        // 1. slijmvlies: van de (iets opgekrulde) rand van de opening tot halfweg elke buur
+        int start = wallVertices.Count;
+        for (int s = 0; s < WallSegments; s++)
+        {
+            float a = s / (float)WallSegments * Mathf.PI * 2f;
+            Vector3 w = t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a);
+            float outer = cryptSpacing;
+            for (int j = 0; j < cryptDirs.Count; j++)
+            {
+                if (j == i) continue;
+                float cos = Vector3.Dot(d, cryptDirs[j]);
+                if (cos < 0.9f) continue;
+                Vector3 u = (cryptDirs[j] - d * cos).normalized;
+                float along = Vector3.Dot(w, u);
+                if (along > 0.05f) outer = Mathf.Min(outer, Mathf.Acos(Mathf.Min(1f, cos)) * R * 0.5f / along);
+            }
+            // flinke overlap: geen kieren tussen de tegels; ze hebben dezelfde golving en kleur, dus de overlap valt niet op
+            outer = Mathf.Max(outer * 1.25f, r * 1.5f);
+
+            Vector3 rim = Surface(d * R + w * r);
+            AddWallVertex(rim - rim.normalized * 0.035f, -rim.normalized, lip);
+            Vector3 middle = Surface(d * R + w * r * 1.4f);
+            AddWallVertex(middle, -middle.normalized, TissueColor(middle));
+            Vector3 edge = Surface(d * R + w * outer);
+            AddWallVertex(edge, -edge.normalized, TissueColor(edge));
+        }
+        for (int s = 0; s < WallSegments; s++)
+        {
+            int a = start + s * 3, b = start + (s + 1) % WallSegments * 3;
+            AddQuad(a, b, b + 1, a + 1);
+            AddQuad(a + 1, b + 1, b + 2, a + 2);
+        }
+
+        // 2. het buisje: van de opening de wand in, taps, dieper donkerder, met een ronde bodem
+        Color deep = cryptWall * 0.06f;
+        int tube = wallVertices.Count;
+        for (int k = 0; k <= TubeRings; k++)
+        {
+            float t = k / (float)TubeRings;
+            Vector3 centre = d * (R - 0.035f + t * cryptDepth);
+            float radius = r * (1f - 0.18f * t);
+            Color color = Color.Lerp(Color.Lerp(cryptWall, dysplastic * 0.6f, dys * 0.5f), deep, Mathf.Pow(t, 0.8f));
+            for (int s = 0; s < WallSegments; s++)
+            {
+                float a = s / (float)WallSegments * Mathf.PI * 2f;
+                Vector3 w = t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a);
+                AddWallVertex(centre + w * radius, -w, color);
+            }
+        }
+        for (int k = 0; k < TubeRings; k++)
+            for (int s = 0; s < WallSegments; s++)
+            {
+                int a = tube + k * WallSegments + s, b = tube + k * WallSegments + (s + 1) % WallSegments;
+                AddQuad(a, b, b + WallSegments, a + WallSegments);
+            }
+        int tip = wallVertices.Count;
+        AddWallVertex(d * (R - 0.035f + cryptDepth + r * 0.3f), -d, deep);
+        int last = tube + TubeRings * WallSegments;
+        for (int s = 0; s < WallSegments; s++)
+        {
+            wallTriangles.Add(last + s); wallTriangles.Add(last + (s + 1) % WallSegments); wallTriangles.Add(tip);
+        }
+
+        // 3. slijmbekercellen in de bovenste ringen van het buisje (dieper zie je ze toch niet), kern aan de wandkant
+        for (int k = 0; k < CellRings; k++)
+        {
+            float t = (k + 0.5f) / CellRings * 0.55f;
+            Vector3 centre = d * (R + t * cryptDepth);
+            float radius = r * (1f - 0.18f * t);
+            float shade = 1f - 0.6f * t;
+            for (int c = 0; c < CellsPerRing; c++)
+            {
+                float a = (c + 0.5f * (k & 1)) / CellsPerRing * Mathf.PI * 2f + hash * 6.28f + dys * 0.4f * Mathf.Sin(c * 2.3f + k);
+                Vector3 w = t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a);
+                Vector3 tangent = Vector3.Cross(d, w);
+                float width = 2f * Mathf.PI * radius / CellsPerRing * 0.46f * (1f - 0.25f * dys);
+                bool sick = Hash01(i * 31 + k * 7 + c) < dys;
+                AddShape(IcoVerts, IcoTris, centre + w * radius * (0.68f - 0.12f * dys),
+                    w * radius * (0.26f + 0.16f * dys), d * 0.09f, tangent * width,
+                    (sick ? dysplastic : mucin) * shade);
+
+                // kernen: bij dysplasie groot en dubbel gestapeld
+                float grow = 1f + 1.2f * dys;
+                Color core = Color.Lerp(nucleus, tumourCore, dys * 0.6f) * shade;
+                Vector3 basal = centre + w * radius * 0.94f;
+                AddShape(OctaVerts, OctaTris, basal, w * 0.03f * grow, d * 0.04f * grow, tangent * 0.035f * grow, core);
+                if (dys > 0.45f)
+                    AddShape(OctaVerts, OctaTris, centre + w * radius * 0.76f, w * 0.028f * grow, d * 0.036f * grow, tangent * 0.032f * grow, core);
+            }
+        }
+
+        // 4. kransje epitheelkernen rond de opening en af en toe een ontstekingscel
+        for (int n = 0; n < EpitheliumNuclei; n++)
+        {
+            float a = (n + hash) / EpitheliumNuclei * Mathf.PI * 2f;
+            Vector3 w = t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a);
+            Vector3 p = Surface(d * R + w * r * 1.25f);
+            Vector3 n0 = -p.normalized;
+            AddShape(OctaVerts, OctaTris, p + n0 * 0.012f, w * 0.02f, n0 * 0.012f, Vector3.Cross(d, w) * 0.03f, nucleus);
+        }
+        if (Hash01(i * 11 + 4) < 0.5f + 0.5f * stageSick)
+        {
+            float a = Hash01(i * 3 + 9) * Mathf.PI * 2f;
+            Vector3 p = Surface(d * R + (t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a)) * r * 1.8f);
+            AddShape(OctaVerts, OctaTris, p - p.normalized * 0.015f, t1 * 0.025f, d * 0.02f, t2 * 0.025f, lymphocyte);
+        }
+
+        // 5. gezonde crypten maken slijm
+        if (dys < 0.25f && Hash01(i * 13 + 5) < 0.35f)
+        {
+            mucusMouths.Add(origin + toWorld * (d * (R - 0.05f)));
+            mucusOut.Add(toWorld * -d);
         }
     }
 
-    // Eén crypte, met de opening naar de speler gericht
-    void DrawCrypt(Vector3 centre, Vector3 outward, float radius, float dys, float now, int id)
+    void AddWallVertex(Vector3 position, Vector3 normal, Color color)
     {
-        Vector3 facing = -outward;
-        Vector3 side = Vector3.Cross(Vector3.up, outward).normalized;
-        Quaternion flat = Quaternion.LookRotation(facing, Vector3.up);
+        wallVertices.Add(position);
+        wallNormals.Add(normal);
+        wallColors.Add(color.linear);
+    }
 
-        // roze bindweefsel achter de crypte, en de bleke holte in het midden (die dichtgroeit bij dysplasie)
-        // groot genoeg om de gaten tussen de crypten te vullen; elk op een iets andere diepte, zodat ze niet flikkeren
-        float back = 0.14f + 0.012f * Mathf.Repeat(id * 0.377f, 1f);
-        AddTRS(cores, centre + outward * back, flat, new Vector3(radius * 1.55f, radius * 1.55f, 0.02f), stroma * 0.6f);
-        float lumen = radius * 0.26f * (1f - 0.7f * dys);
-        if (lumen > 0.01f) AddTRS(cores, centre + outward * 0.04f, flat, new Vector3(lumen, lumen, 0.015f), mucin * 0.85f);
+    void AddQuad(int a, int b, int c, int d)
+    {
+        wallTriangles.Add(a); wallTriangles.Add(b); wallTriangles.Add(c);
+        wallTriangles.Add(a); wallTriangles.Add(c); wallTriangles.Add(d);
+    }
 
-        float length = radius * 0.42f;
-        float width = radius * 0.2f * (1f - 0.4f * dys);              // ontspoord: smaller en dichter op elkaar
-        Color cell = Color.Lerp(mucin, dysplastic, dys);
-        cell.a = 0.95f;
-        Color core = Color.Lerp(nucleus, tumourCore, dys * 0.6f);
+    // Een vervormde vorm (icosaëder of octaëder) met drie assen; de normalen volgen de vorm
+    void AddShape(Vector3[] verts, int[] tris, Vector3 centre, Vector3 a0, Vector3 a1, Vector3 a2, Color color)
+    {
+        int start = wallVertices.Count;
+        Vector3 n0 = a0.normalized, n1 = a1.normalized, n2 = a2.normalized;
+        foreach (var v in verts)
+            AddWallVertex(centre + a0 * v.x + a1 * v.y + a2 * v.z, (n0 * v.x + n1 * v.y + n2 * v.z).normalized, color);
+        foreach (int t in tris) wallTriangles.Add(start + t);
+    }
 
-        for (int g = 0; g < GobletsPerCrypt; g++)
+    // Slijmdruppels die traag uit gezonde crypten naar de speler toe drijven
+    void DrawMucus(float now)
+    {
+        for (int i = 0; i < mucusMouths.Count; i++)
         {
-            float a = (g + Mathf.Repeat(id * 0.377f, 1f)) / GobletsPerCrypt * Mathf.PI * 2f
-                      + dys * 0.35f * Mathf.Sin(g * 2.3f + id);
-            Vector3 radial = side * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a);
-            Vector3 position = centre + radial * (radius * 0.55f * (1f + 0.08f * dys * Mathf.Sin(now * 1.5f + g + id)));
-            Quaternion along = Quaternion.LookRotation(radial, facing);
-
-            AddTRS(goblets, position, along, new Vector3(width, width * 0.7f, length * 0.5f), cell);
-
-            // kern aan de buitenkant van de cel; bij dysplasie groot, langgerekt en dubbel gestapeld
-            Vector3 basal = position + radial * (length * 0.48f);
-            Vector3 size = new Vector3(width * 0.4f, width * 0.35f, width * 0.45f) * (1f + 1.2f * dys);
-            AddTRS(cores, basal, along, size, core);
-            if (dys > 0.45f) AddTRS(cores, basal - radial * (length * 0.3f), along, size * 0.9f, core);
+            float k = Mathf.Repeat(now * 0.12f + Hash01(i * 17 + 1), 1f);
+            float size = 0.06f * Mathf.Sin(k * Mathf.PI) * (0.7f + 0.6f * Hash01(i * 5 + 2));
+            if (size < 0.005f) continue;
+            Vector3 position = mucusMouths[i] + mucusOut[i] * (0.05f + 0.5f * k) + Vector3.up * (0.04f * Mathf.Sin(now + i));
+            Add(goblets, position, size, mucus);
         }
     }
 
@@ -1261,5 +1483,8 @@ public class ColonCellMoment : MonoBehaviour
         if (coreMaterial != null) Destroy(coreMaterial);
         if (cellMesh != null) Destroy(cellMesh);
         if (coreMesh != null) Destroy(coreMesh);
+        if (wallObject != null) Destroy(wallObject);
+        if (wallMesh != null) Destroy(wallMesh);
+        if (wallMaterial != null) Destroy(wallMaterial);
     }
 }
