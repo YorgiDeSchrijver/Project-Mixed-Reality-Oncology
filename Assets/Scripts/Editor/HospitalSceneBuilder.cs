@@ -32,6 +32,15 @@ public static class HospitalSceneBuilder
     private const string VolumePath = "Assets/Settings/Hospital_Volume.asset";
     /// <summary>Gemodelleerde props (Blender, gedeeld kleurenatlas). Ontbreekt een model, dan valt de bouwer terug op blokjes.</summary>
     private const string PropDir = "Assets/Models/Hospital/Props_Hospital";
+    private const string DoctorModelPath = "Assets/doctor-model-altered-v2/source/Doctor_altered_v2.fbx";
+    private const string GeneratedDir = "Assets/Models/Hospital/Generated";
+    // Hero-bed (Prop_Ziekenhuisbed_Hero): plat matrasdek op 0.63 m, scharnier van de rugsteun 0.22 m van het midden
+    private const float HeroMattressTop = 0.63f, HeroHingeFromCenter = 0.22f, HeroHalfLength = 1.127f;
+    /// <summary>Waar het infuusslangetje eindigt: Luc's rechterhand (gezet door BuildBed).</summary>
+    // Opgeruimd: monitor links van het wandpaneel (niet ervoor), infuuspaal naast het hoofdeinde (niet onder het bed)
+    private const float MonitorX = -1.15f;
+    private static readonly Vector3 IvPos = new Vector3(-0.86f, 0f, 1.85f);
+    private static Vector3 s_ivTarget = new Vector3(-0.47f, 0.86f, 1.35f);
     private const string ThunderWav = "Assets/Audio/Timeline/DeDraad_Thunder.wav";
 
     // Kamer (binnenmaten): x -2.2..2.2, z -2.6..2.6, hoogte 2.8. Het bed staat met het hoofdeinde tegen de achterwand (+z),
@@ -356,10 +365,14 @@ public static class HospitalSceneBuilder
         var duvet = Lit("Deken", new Color(0.66f, 0.76f, 0.84f), 0.12f);
 
         float foot = LucFeetZ - 0.25f, head = HalfZ - 0.12f, len = head - foot, zc = (foot + head) / 2;
-        // Bedframe als model (wielen, hoofd- en voeteneinde, bedhekken: omhoog aan de raamkant, neer aan de spelerkant).
-        // Matras, kussen en deken van het model blijven uit: die van ons zijn op Luc's botten gepast.
-        var frameModel = Model("Ziekenhuisbed", p, new Vector3(0f, 0f, HalfZ - 0.06f - 1.11f), Quaternion.Euler(0f, 180f, 0f));
-        if (frameModel != null)
+        // 1) Hero-bed: frame, matras, kussen en deken zijn op Luc's maten gemaakt. Luc wordt op het matras gelegd,
+        //    met zijn onderrug op het scharnier van de rugsteun.
+        float heroZ = HalfZ - 0.06f - HeroHalfLength;
+        var hero = Model("Ziekenhuisbed_Hero", p, new Vector3(0f, 0f, heroZ), Quaternion.Euler(0f, 180f, 0f));
+        // 2) Anders: het eenvoudige bedframe, met onze eigen matras en deken.
+        GameObject frameModel = hero != null ? null : Model("Ziekenhuisbed", p, new Vector3(0f, 0f, HalfZ - 0.06f - 1.11f), Quaternion.Euler(0f, 180f, 0f));
+        if (hero != null) { }
+        else if (frameModel != null)
             foreach (var part in new[] { "Bed_Matras", "Deken_Adem", "Deken_Benen" })
             {
                 var t = frameModel.transform.Find(part);
@@ -367,7 +380,7 @@ public static class HospitalSceneBuilder
             }
         else
         {
-        // Onderstel
+        // 3) Blokjes. Onderstel
         Box("Onderstel", p, new Vector3(0f, 0.38f, zc), new Vector3(0.9f, 0.08f, len - 0.1f), metal);
         Box("Onderstel_Kap", p, new Vector3(0f, 0.25f, zc), new Vector3(0.6f, 0.18f, len * 0.6f), plastic);
         foreach (var sx in new[] { -0.38f, 0.38f })
@@ -424,6 +437,28 @@ public static class HospitalSceneBuilder
         }
         if (rest == null) rest = RaiseBackrest(deck, spineLocal);
 
+        if (hero != null)
+        {
+            // Luc's rug op het matrasdek, zijn onderrug (Spine-bot) boven het scharnier van de rugsteun
+            float hingeZ = heroZ + HeroHingeFromCenter;
+            deck.position = new Vector3(0f, HeroMattressTop - back, hingeZ - spineLocal.z);
+            IvTargetFromLuc(luc);
+            // Ademende deken: Deken_Adem schaalt rond zijn onderkant (en niet rond de vloer, waar de pivot van het model ligt)
+            PrefabUtility.UnpackPrefabInstance(hero, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            var adem = hero.transform.Find("Deken_Adem");
+            if (adem != null)
+            {
+                var r = adem.GetComponent<Renderer>();
+                var pivot = new GameObject("Deken_Adem_Pivot").transform;
+                pivot.SetParent(hero.transform, false);
+                pivot.position = new Vector3(r.bounds.center.x, HeroMattressTop, r.bounds.center.z);
+                adem.SetParent(pivot, true);
+                blanket = pivot;
+            }
+            else blanket = null;
+            return p.gameObject;
+        }
+
         // Matras: beendeel plat, rugdeel mee omhoog
         // (begint 10 cm voorbij de voeten: verder steekt hij door het voeteneinde van het bedframe)
         float legLen = spineLocal.z + 0.10f;
@@ -445,7 +480,16 @@ public static class HospitalSceneBuilder
         Box("Deken_Buik", breath, new Vector3(0f, 0.13f, 0.06f), new Vector3(0.96f, 0.26f, 0.36f), duvet, false, null, true);
         Cyl("Laken_Omslag", breath, new Vector3(0f, 0.25f, 0.24f), 0.035f, 0.96f, sheet, new Vector3(0f, 0f, 90f), true);
         blanket = breath;
+        IvTargetFromLuc(luc);
         return p.gameObject;
+    }
+
+    /// <summary>Het infuus gaat naar Luc's rechterhand (de kant van de infuuspaal).</summary>
+    private static void IvTargetFromLuc(GameObject luc)
+    {
+        var anim = luc != null ? luc.GetComponent<Animator>() : null;
+        var hand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+        if (hand != null) s_ivTarget = hand.position + Vector3.up * 0.03f;
     }
 
     private const float BackrestAngle = 32f;
@@ -534,12 +578,12 @@ public static class HospitalSceneBuilder
         var p = Group("Hartmonitor", root);
         var housing = Lit("Monitor_Behuizing", new Color(0.82f, 0.82f, 0.8f), 0.45f);
         var metal = Lit("Metaal", new Color(0.7f, 0.72f, 0.74f), 0.8f, 0.9f);
-        var pos = new Vector3(-0.82f, 1.42f, HalfZ - 0.35f);
+        var pos = new Vector3(MonitorX, 1.42f, HalfZ - 0.35f);
         var face = pos - (PlayerStart + Vector3.up * 1.6f); face.y *= 0.4f;
         var rot = Quaternion.LookRotation(face);
 
         // Arm aan de muur
-        Box("Monitor_Arm", p, new Vector3(-0.82f, 1.42f, HalfZ - 0.17f), new Vector3(0.05f, 0.05f, 0.3f), metal);
+        Box("Monitor_Arm", p, new Vector3(MonitorX, 1.42f, HalfZ - 0.17f), new Vector3(0.05f, 0.05f, 0.3f), metal);
         var screenMat = Unlit("Monitor_Scherm", new Color(0.015f, 0.025f, 0.03f, 1f), false);
         Vector3 screenPos;
         // Gemodelleerde monitor: het scherm (materiaalslot Mat_Monitor_Scherm) komt precies op 'pos', naar de speler
@@ -582,15 +626,15 @@ public static class HospitalSceneBuilder
         var seat = Lit("Stoel_Kussen", new Color(0.3f, 0.42f, 0.5f), 0.25f);
 
         // Infuuspaal (met zak en pomp in het model); ons slangetje loopt van de zak naar Luc's arm
-        var iv = Model("Infuuspaal", p, new Vector3(-0.72f, 0f, 1.55f), Quaternion.Euler(0f, 180f, 0f));
+        var iv = Model("Infuuspaal", p, IvPos, Quaternion.Euler(0f, 180f, 0f));
         if (iv == null)
         {
-            Cyl("Infuus_Voet", p, new Vector3(-0.72f, 0.03f, 1.55f), 0.22f, 0.04f, metal);
-            Cyl("Infuus_Paal", p, new Vector3(-0.72f, 0.95f, 1.55f), 0.012f, 1.85f, metal);
-            Box("Infuus_Haak", p, new Vector3(-0.72f, 1.86f, 1.55f), new Vector3(0.22f, 0.012f, 0.012f), metal);
-            Box("Infuus_Zak", p, new Vector3(-0.64f, 1.68f, 1.55f), new Vector3(0.1f, 0.2f, 0.03f), Unlit("Infuus_Zak", new Color(0.85f, 0.92f, 0.95f, 0.45f), true));
+            Cyl("Infuus_Voet", p, IvPos + new Vector3(0f, 0.03f, 0f), 0.22f, 0.04f, metal);
+            Cyl("Infuus_Paal", p, IvPos + new Vector3(0f, 0.95f, 0f), 0.012f, 1.85f, metal);
+            Box("Infuus_Haak", p, IvPos + new Vector3(0f, 1.86f, 0f), new Vector3(0.22f, 0.012f, 0.012f), metal);
+            Box("Infuus_Zak", p, IvPos + new Vector3(0.08f, 1.68f, 0f), new Vector3(0.1f, 0.2f, 0.03f), Unlit("Infuus_Zak", new Color(0.85f, 0.92f, 0.95f, 0.45f), true));
         }
-        Tube("Infuus_Slang", p, IvTubeStart, new Vector3(-0.47f, 0.86f, 1.35f), 0.004f, Unlit("Infuus_Slang", new Color(0.9f, 0.95f, 1f, 0.5f), true));
+        Tube("Infuus_Slang", p, IvTubeStart, s_ivTarget, 0.004f, Unlit("Infuus_Slang", new Color(0.9f, 0.95f, 1f, 0.5f), true));
 
         // Nachtkastje (karaf, glas, tissues zitten in het model)
         if (Model("Nachtkastje", p, new Vector3(0.86f, 0f, HalfZ - 0.33f), Quaternion.Euler(0f, 180f, 0f), true) == null)
@@ -616,7 +660,7 @@ public static class HospitalSceneBuilder
         }
 
         // Scheidingsgordijn aan een plafondrail, opzij geschoven naar het hoofdeinde (linkerkant)
-        var curtainModel = Model("Scheidingsgordijn", p, new Vector3(-1.45f, Height - 2.4f, 1.15f), Quaternion.Euler(0f, -90f, 0f));
+        var curtainModel = Model("Scheidingsgordijn", p, new Vector3(-1.65f, Height - 2.4f, 1.15f), Quaternion.Euler(0f, -90f, 0f));
         if (curtainModel != null)
         {
             // Het doek is enkelzijdig gemodelleerd: dubbelzijdig materiaal zodat het van elke kant zichtbaar is
@@ -649,7 +693,7 @@ public static class HospitalSceneBuilder
     }
 
     /// <summary>Waar ons infuusslangetje begint: onderaan de zak van het model (of van de blokjes-paal).</summary>
-    private static readonly Vector3 IvTubeStart = new Vector3(-0.62f, 1.56f, 1.55f);
+    private static readonly Vector3 IvTubeStart = IvPos + new Vector3(0.1f, 1.56f, 0f);
 
     // =====================================================================
     // Dokter (placeholder tot het echte model er is)
@@ -682,11 +726,34 @@ public static class HospitalSceneBuilder
         Capsule("Arm_R", ph, new Vector3(0.24f, 1.22f, 0.1f), new Vector3(0.09f, 0.22f, 0.09f), coat, new Vector3(-40f, 0f, 12f));
         placeholder = ph.gameObject;
 
+        // Het echte dokter-model (statische meshes in A-pose): armen omlaag gebogen in een gegenereerde kopie van de jas
+        Vector3? rightHand = null;
+        var docAsset = AssetDatabase.LoadAssetAtPath<GameObject>(DoctorModelPath);
+        if (docAsset != null)
+        {
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(docAsset, doc);
+            model.name = "Dokter_Model";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            var body = model.transform.Find("body");
+            if (body != null) rightHand = ArmsDown(model.transform, body);
+            ph.gameObject.SetActive(false);
+        }
+        else Debug.LogWarning("Ziekenhuis: dokter-model ontbreekt (" + DoctorModelPath + "), placeholder blijft.");
+
         // Klembord: los van de placeholder, zodat het kan blijven (of naar de hand van het echte model verhuizen)
         var board = Group("Klembord", doc);
         board.localPosition = new Vector3(0f, 1.12f, 0.3f);
         var boardModel = Model("Klembord", board, Vector3.zero, Quaternion.identity);
-        if (boardModel != null)
+        if (boardModel != null && rightHand.HasValue)
+        {
+            // In de rechterhand, langs het been: hij houdt het bovenaan vast, papier naar buiten
+            board.localPosition = rightHand.Value + new Vector3(0.035f, -0.27f, 0.02f);
+            board.localRotation = Quaternion.Euler(0f, 90f, -4f);
+            boardModel.transform.localPosition = Vector3.zero;
+            boardModel.transform.localRotation = Quaternion.identity;
+        }
+        else if (boardModel != null)
         {
             // Papier schuin omhoog naar het gezicht van de dokter, klem van hem weg
             board.localRotation = Quaternion.Euler(-55f, 180f, 0f);
@@ -726,7 +793,7 @@ public static class HospitalSceneBuilder
         glow.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         var door = Quad("Gloed_Deur", p, new Vector3(1.3f, 0.004f, -HalfZ + 0.35f), new Vector2(1.4f, 0.7f), Quaternion.LookRotation(Vector3.down), GlowMaterial("Gloed_Gang", new Color(1f, 0.8f, 0.55f, 0.12f)));
         door.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-        var mon = Quad("Gloed_Monitor", p, new Vector3(-0.82f, 1.42f, HalfZ - 0.012f), new Vector2(1.0f, 0.8f), Quaternion.LookRotation(Vector3.forward), GlowMaterial("Gloed_Groen", new Color(0.4f, 1f, 0.6f, 0.08f)));
+        var mon = Quad("Gloed_Monitor", p, new Vector3(MonitorX, 1.42f, HalfZ - 0.012f), new Vector2(1.0f, 0.8f), Quaternion.LookRotation(Vector3.forward), GlowMaterial("Gloed_Groen", new Color(0.4f, 1f, 0.6f, 0.08f)));
         mon.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         return moon;
     }
@@ -839,6 +906,54 @@ public static class HospitalSceneBuilder
     // =====================================================================
     // Hulpjes
     // =====================================================================
+
+    /// <summary>
+    /// Het dokter-model heeft geen skelet en staat in A-pose. We buigen beide mouwen (met handen) rond de schouder naar
+    /// beneden in een kopie van de mesh (Generated/Doctor_Body_ArmenOmlaag.asset). Geeft de rechterhand terug (in modelruimte).
+    /// </summary>
+    private static Vector3 ArmsDown(Transform model, Transform body)
+    {
+        var mf = body.GetComponent<MeshFilter>();
+        var src = mf.sharedMesh;
+        var mesh = Object.Instantiate(src);
+        mesh.name = "Doctor_Body_ArmenOmlaag";
+        var toModel = model.worldToLocalMatrix * body.localToWorldMatrix;
+        var toBody = toModel.inverse;
+        var v = mesh.vertices; var n = mesh.normals; var t = mesh.tangents;
+        // Gemeten op het model: mouw van de schouder (0.17, 1.44) naar de pols (0.55, 0.91): 54 graden onder de horizon
+        const float armAngle = -54.5f, targetAngle = -80f;
+        var handSum = Vector3.zero; int handCount = 0;
+        int handsStart = mesh.subMeshCount > 1 ? mesh.GetSubMesh(1).firstVertex : int.MaxValue;
+        int handsEnd = mesh.subMeshCount > 1 ? handsStart + mesh.GetSubMesh(1).vertexCount : 0;
+        for (int i = 0; i < v.Length; i++)
+        {
+            var pm = toModel.MultiplyPoint3x4(v[i]);
+            float side = Mathf.Sign(pm.x);
+            var pivot = new Vector3(side * 0.17f, 1.44f, pm.z);
+            var dir = new Vector2(side * Mathf.Cos(armAngle * Mathf.Deg2Rad), Mathf.Sin(armAngle * Mathf.Deg2Rad));
+            var q = new Vector2(pm.x - pivot.x, pm.y - pivot.y);
+            float along = Vector2.Dot(q, dir), across = Mathf.Abs(q.x * dir.y - q.y * dir.x);
+            if (side * pm.x < 0.215f || across > 0.13f || along < -0.02f) continue;
+            float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.10f, along));
+            var rot = Quaternion.AngleAxis(side * (targetAngle - armAngle) * w, Vector3.forward);
+            pm = pivot + rot * (pm - pivot);
+            v[i] = toBody.MultiplyPoint3x4(pm);
+            if (n.Length == v.Length) n[i] = toBody.MultiplyVector(rot * toModel.MultiplyVector(n[i])).normalized;
+            if (t.Length == v.Length) { var tv = toBody.MultiplyVector(rot * toModel.MultiplyVector(t[i])).normalized; t[i] = new Vector4(tv.x, tv.y, tv.z, t[i].w); }
+            if (side > 0 && i >= handsStart && i < handsEnd) { handSum += pm; handCount++; }
+        }
+        mesh.vertices = v;
+        if (n.Length == v.Length) mesh.normals = n;
+        if (t.Length == v.Length) mesh.tangents = t;
+        mesh.RecalculateBounds();
+        Directory.CreateDirectory(GeneratedDir);
+        string path = GeneratedDir + "/Doctor_Body_ArmenOmlaag.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (existing != null) { EditorUtility.CopySerialized(mesh, existing); mesh = existing; }
+        else AssetDatabase.CreateAsset(mesh, path);
+        mf.sharedMesh = mesh;
+        return handCount > 0 ? handSum / handCount : new Vector3(0.3f, 0.78f, 0f);
+    }
 
     /// <summary>Plaatst een gemodelleerde prop (pivot onderaan in het midden, voorkant +Z). Null als het model ontbreekt.</summary>
     private static GameObject Model(string name, Transform parent, Vector3 pos, Quaternion rot, bool collider = false)
