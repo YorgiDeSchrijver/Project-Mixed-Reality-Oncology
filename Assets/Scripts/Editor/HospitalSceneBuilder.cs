@@ -264,28 +264,42 @@ public static class HospitalSceneBuilder
 
         // Buiten: donkere nachthemel met gebouwen in de verte en verlichte ramen
         var skyMat = Unlit("Nachthemel", new Color(0.055f, 0.065f, 0.095f, 1f), false);
-        var skyGo = Quad("Nachthemel", p, new Vector3(9f, 1f, zc), new Vector2(26f, 16f), Quaternion.LookRotation(Vector3.right), skyMat);
+        var skyGo = Quad("Nachthemel", p, new Vector3(16f, 2f, zc), new Vector2(44f, 26f), Quaternion.LookRotation(Vector3.right), skyMat);
         sky = skyGo.GetComponent<Renderer>();
         sky.shadowCastingMode = ShadowCastingMode.Off;
         var bld = Unlit("Gebouw", new Color(0.012f, 0.014f, 0.02f, 1f), false);
         var lit = Unlit("Raam_Ver", new Color(0.75f, 0.58f, 0.32f, 1f), false);
         var litCold = Unlit("Raam_Ver_Koud", new Color(0.42f, 0.5f, 0.62f, 1f), false);
         var rng = new System.Random(58);
-        // (De gemodelleerde gebouwen uit Props_Hospital zijn bewust niet gebruikt: te weinig verlichte ramen,
-        //  ze verborgen de skyline en vielen 's nachts weg tegen de lucht. Deze blokjes-skyline leest beter.)
-        float zPos = zc - 9f;
-        int b = 0;
-        while (zPos < zc + 9f)
+        // Dichtbij: drie gemodelleerde gebouwen (ziekenhuisvleugel, stadsblok, toren), gevel naar het raam.
+        // Hun drie raammaterialen worden onze onverlichte (dus ook 's nachts heldere) raamkleuren.
+        var litSoft = Unlit("Raam_Ver_Zacht", new Color(0.62f, 0.56f, 0.44f, 1f), false);
+        bool anyNear = false;
+        foreach (var (file, dz) in new[] { ("Gebouw_Ziekenhuisvleugel", -5.8f), ("Gebouw_Middel", 0.3f), ("Gebouw_Hoog", 5.6f) })
         {
-            float bw = 1.2f + (float)rng.NextDouble() * 2.2f, bh = 0.5f + (float)rng.NextDouble() * 3.2f;
-            float bx = 6.5f + (float)rng.NextDouble() * 1.5f;
+            var bm = Model(file, p, new Vector3(7.8f, -8f, zc + dz), Quaternion.Euler(0f, -90f, 0f));
+            if (bm == null) continue;
+            anyNear = true;
+            SwapMaterial(bm, "Mat_Raam_Gloed_Warm", lit);
+            SwapMaterial(bm, "Mat_Raam_Gloed_Koud", litCold);
+            SwapMaterial(bm, "Mat_Raam_Gloed_Zacht", litSoft);
+            foreach (var r in bm.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+        // Verder weg (of als de modellen ontbreken: op de plek van de modellen) een blokjes-skyline met verlichte ramen
+        float farX = anyNear ? 12.5f : 6.5f, farH = anyNear ? 4f : 3.2f;
+        float zPos = zc - 13f;
+        int b = 0;
+        while (zPos < zc + 13f)
+        {
+            float bw = 1.2f + (float)rng.NextDouble() * 2.2f, bh = 0.5f + (float)rng.NextDouble() * farH;
+            float bx = farX + (float)rng.NextDouble() * 1.5f;
             Box("Gebouw_" + b, p, new Vector3(bx, -6f + (6f + bh) / 2f, zPos + bw / 2), new Vector3(1.5f, 6f + bh, bw), bld);
             for (int k = 0; k < 6; k++)
             {
                 if (rng.NextDouble() < 0.45) continue;
                 float wy = -1.2f + (float)rng.NextDouble() * (bh + 1f), wzp = zPos + 0.2f + (float)rng.NextDouble() * (bw - 0.4f);
                 if (wy > bh - 0.2f) continue;
-                Quad("Raam_" + b + "_" + k, p, new Vector3(bx - 0.76f, wy, wzp), new Vector2(0.18f, 0.24f), Quaternion.LookRotation(Vector3.right), rng.NextDouble() < 0.7 ? lit : litCold)
+                Quad("Raam_" + b + "_" + k, p, new Vector3(bx - 0.76f, wy, wzp), anyNear ? new Vector2(0.3f, 0.4f) : new Vector2(0.18f, 0.24f), Quaternion.LookRotation(Vector3.right), rng.NextDouble() < 0.7 ? lit : litCold)
                     .GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
             zPos += bw + 0.2f + (float)rng.NextDouble() * 0.8f;
@@ -582,21 +596,27 @@ public static class HospitalSceneBuilder
         var face = pos - (PlayerStart + Vector3.up * 1.6f); face.y *= 0.4f;
         var rot = Quaternion.LookRotation(face);
 
-        // Arm aan de muur
-        Box("Monitor_Arm", p, new Vector3(MonitorX, 1.42f, HalfZ - 0.17f), new Vector3(0.05f, 0.05f, 0.3f), metal);
         var screenMat = Unlit("Monitor_Scherm", new Color(0.015f, 0.025f, 0.03f, 1f), false);
         Vector3 screenPos;
         // Gemodelleerde monitor: het scherm (materiaalslot Mat_Monitor_Scherm) komt precies op 'pos', naar de speler
-        var model = Model("Hartmonitor", p, pos, rot * Quaternion.Euler(0f, 180f, 0f));
+        // Het model hangt aan een eigen muurarm: recht van de muur af (de speler staat er bijna recht voor),
+        // met de muurplaat plat tegen de muur
+        var model = Model("Hartmonitor", p, pos, Quaternion.Euler(0f, 180f, 0f));
         if (model != null && ScreenCenter(model, "Mat_Monitor_Scherm", out var screenWorld))
         {
+            rot = Quaternion.identity;
             model.transform.position += pos - screenWorld;
+            float back = model.GetComponentsInChildren<Renderer>().Max(r => r.bounds.max.z);
+            var toWall = new Vector3(0f, 0f, HalfZ - 0.003f - back);
+            model.transform.position += toWall;
+            pos += toWall;
             SwapMaterial(model, "Mat_Monitor_Scherm", screenMat);
             screenPos = pos + rot * new Vector3(0f, 0f, -0.003f);
         }
         else
         {
             if (model != null) Object.DestroyImmediate(model);
+            Box("Monitor_Arm", p, new Vector3(MonitorX, 1.42f, HalfZ - 0.17f), new Vector3(0.05f, 0.05f, 0.3f), metal);
             var body = Box("Monitor", p, pos, new Vector3(0.44f, 0.32f, 0.09f), housing);
             body.transform.rotation = rot;
             var screen = Quad("Scherm", body.transform, Vector3.zero, Vector2.one, Quaternion.identity, screenMat);
@@ -661,19 +681,8 @@ public static class HospitalSceneBuilder
 
         // Scheidingsgordijn aan een plafondrail, opzij geschoven naar het hoofdeinde (linkerkant)
         var curtainModel = Model("Scheidingsgordijn", p, new Vector3(-1.65f, Height - 2.4f, 1.15f), Quaternion.Euler(0f, -90f, 0f));
-        if (curtainModel != null)
-        {
-            // Het doek is enkelzijdig gemodelleerd: dubbelzijdig materiaal zodat het van elke kant zichtbaar is
-            var r = curtainModel.GetComponentInChildren<Renderer>();
-            var src = r.sharedMaterial;
-            var twoSided = LoadOrCreate("Gordijn_Dubbelzijdig", () => new Material(src));
-            twoSided.CopyPropertiesFromMaterial(src);
-            twoSided.SetFloat("_Cull", 0f);
-            twoSided.doubleSidedGI = true;
-            EditorUtility.SetDirty(twoSided);
-            r.sharedMaterial = twoSided;
-        }
-        else
+        // (het doek is een gesloten mesh met dikte: van beide kanten zichtbaar zonder extra materiaal)
+        if (curtainModel == null)
         {
             var rail = new Vector3(-1.45f, Height - 0.05f, 0f);
             Box("Gordijnrail", p, rail + new Vector3(0f, 0f, 1f), new Vector3(0.03f, 0.03f, 3.2f), metal);

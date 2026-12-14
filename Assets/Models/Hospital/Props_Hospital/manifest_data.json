@@ -1,25 +1,5 @@
 [
   {
-    "file": "Prop_Ziekenhuisbed.fbx",
-    "preview": "Previews/Prop_Ziekenhuisbed.png",
-    "width_cm": 104.0,
-    "height_cm": 121.8,
-    "depth_cm": 222.3,
-    "tris": 2544,
-    "tri_limit": 6000,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas"
-    ],
-    "sub_objects": [
-      "Bed_Frame",
-      "Bed_Matras",
-      "Deken_Benen",
-      "Deken_Adem"
-    ],
-    "notes": "Hospital bed (~102x114x224 cm) with locking casters, molded cream/oak headboard & footboard, 32-deg raised backrest mattress, pillow, raised right rail, lowered left rail. Separate sub-objects: Bed_Frame, Bed_Matras, Deken_Benen, Deken_Adem (for breathing animation). Footboard faces -Y in Blender (+Z in Unity)."
-  },
-  {
     "file": "Prop_Infuuspaal.fbx",
     "preview": "Previews/Prop_Infuuspaal.png",
     "width_cm": 47.6,
@@ -35,42 +15,6 @@
       "Prop_Infuuspaal"
     ],
     "notes": "Rolling 5-star hospital IV drip stand (~48x193x48 cm) with telescoping chrome pole, twin hooks, saline IV bag + drip chamber, clamped digital infusion pump, and curved IV tubing."
-  },
-  {
-    "file": "Prop_Hartmonitor.fbx",
-    "preview": "Previews/Prop_Hartmonitor.png",
-    "width_cm": 47.4,
-    "height_cm": 38.4,
-    "depth_cm": 30.3,
-    "tris": 702,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas",
-      "Mat_Monitor_Scherm"
-    ],
-    "sub_objects": [
-      "Prop_Hartmonitor"
-    ],
-    "notes": "Wall-mounted vital signs monitor on articulated arm. Material slot 1 (Mat_Monitor_Scherm) is a flat 36x24 cm screen quad matching HeartMonitor.cs."
-  },
-  {
-    "file": "Prop_Wandpaneel.fbx",
-    "preview": "Previews/Prop_Wandpaneel.png",
-    "width_cm": 180.2,
-    "height_cm": 36.8,
-    "depth_cm": 15.1,
-    "tris": 748,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas",
-      "Mat_Bedlamp_Gloed"
-    ],
-    "sub_objects": [
-      "Prop_Wandpaneel"
-    ],
-    "notes": "Medical headwall trunking unit (180x37x14 cm) with oxygen flowmeter/humidifier, color-coded gas outlets, power sockets, nurse-call handset, and over-bed light bar (Material slot 1: Mat_Bedlamp_Gloed)."
   },
   {
     "file": "Prop_Ziekenhuisdeur.fbx",
@@ -108,24 +52,6 @@
     "notes": "Hospital window frame (184x144 cm) with center mullion, interior windowsill, and half-lowered angled venetian blinds (no glass quad so Unity can keep transparent rain glass)."
   },
   {
-    "file": "Prop_Plafondlamp.fbx",
-    "preview": "Previews/Prop_Plafondlamp.png",
-    "width_cm": 120.0,
-    "height_cm": 4.8,
-    "depth_cm": 60.0,
-    "tris": 92,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas",
-      "Mat_Plafondlamp_Vlak"
-    ],
-    "sub_objects": [
-      "Prop_Plafondlamp"
-    ],
-    "notes": "Recessed clinical ceiling light panel (120x60x5 cm). Material slot 1 (Mat_Plafondlamp_Vlak) is the diffuser surface."
-  },
-  {
     "file": "Prop_Klembord.fbx",
     "preview": "Previews/Prop_Klembord.png",
     "width_cm": 23.0,
@@ -141,60 +67,6 @@
       "Prop_Klembord"
     ],
     "notes": "Doctor's wooden medical clipboard (23x32 cm) with metal clip, stacked chart pages (abstract lines, no text), and clipped blue pen."
-  },
-  {
-    "file": "Prop_Gebouw_Hoog.fbx",
-    "preview": "Previews/Prop_Gebouw_Hoog.png",
-    "width_cm": 420.0,
-    "height_cm": 1272.5,
-    "depth_cm": 300.0,
-    "tris": 560,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas",
-      "Mat_Raam_Gloed"
-    ],
-    "sub_objects": [
-      "Prop_Gebouw_Hoog"
-    ],
-    "notes": "Outside nighttime tall tower building (~4.2x12.7x3.0 m) with rooftop penthouse, ledges, and warm lit windows on Material slot 1 (Mat_Raam_Gloed)."
-  },
-  {
-    "file": "Prop_Gebouw_Middel.fbx",
-    "preview": "Previews/Prop_Gebouw_Middel.png",
-    "width_cm": 520.0,
-    "height_cm": 972.5,
-    "depth_cm": 322.0,
-    "tris": 700,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas",
-      "Mat_Raam_Gloed"
-    ],
-    "sub_objects": [
-      "Prop_Gebouw_Middel"
-    ],
-    "notes": "Outside nighttime European mid-rise city block (~5.2x9.7x3.2 m) with cornice, chimneys, window sills, and glowing windows on Material slot 1 (Mat_Raam_Gloed)."
-  },
-  {
-    "file": "Prop_Gebouw_Ziekenhuisvleugel.fbx",
-    "preview": "Previews/Prop_Gebouw_Ziekenhuisvleugel.png",
-    "width_cm": 652.0,
-    "height_cm": 1020.0,
-    "depth_cm": 349.0,
-    "tris": 340,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas",
-      "Mat_Raam_Gloed"
-    ],
-    "sub_objects": [
-      "Prop_Gebouw_Ziekenhuisvleugel"
-    ],
-    "notes": "Outside nighttime adjacent hospital wing (~6.5x10.2x3.5 m) with horizontal ribbon windows, rooftop HVAC, and cool-lit ward windows on Material slot 1 (Mat_Raam_Gloed)."
   },
   {
     "file": "Prop_Nachtkastje.fbx",
@@ -229,23 +101,6 @@
       "Prop_Bezoekersstoel"
     ],
     "notes": "Hospital visitor armchair (~56x92x56 cm) with brushed tubular steel frame, oak armrests, and muted slate-blue upholstered seat and backrest."
-  },
-  {
-    "file": "Prop_Scheidingsgordijn.fbx",
-    "preview": "Previews/Prop_Scheidingsgordijn.png",
-    "width_cm": 280.0,
-    "height_cm": 240.0,
-    "depth_cm": 16.0,
-    "tris": 540,
-    "tri_limit": 3000,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas"
-    ],
-    "sub_objects": [
-      "Prop_Scheidingsgordijn"
-    ],
-    "notes": "Hospital privacy curtain pushed aside on a 2.8m aluminum ceiling track, with pale blue-grey pleats and classic cream upper mesh header."
   },
   {
     "file": "Prop_Overbedtafel.fbx",
@@ -384,23 +239,6 @@
     "notes": "Wall-mounted clinical handwashing sink (~62x107x45 cm) with chrome P-trap, surgical elbow-lever faucet, soap dispenser, and paper towel dispenser."
   },
   {
-    "file": "Prop_KledingkastZiekenhuis.fbx",
-    "preview": "Previews/Prop_KledingkastZiekenhuis.png",
-    "width_cm": 60.0,
-    "height_cm": 194.5,
-    "depth_cm": 55.6,
-    "tris": 296,
-    "tri_limit": 1500,
-    "within_budget": true,
-    "materials": [
-      "Mat_Props_Neon_Atlas"
-    ],
-    "sub_objects": [
-      "Prop_KledingkastZiekenhuis"
-    ],
-    "notes": "Tall narrow hospital patient wardrobe locker (60x195x55 cm) with hygienic sloped top, oak door, vents, and stainless handle."
-  },
-  {
     "file": "Prop_InfobordKamer.fbx",
     "preview": "Previews/Prop_InfobordKamer.png",
     "width_cm": 68.0,
@@ -418,12 +256,199 @@
     "notes": "Wall-mounted hospital patient care whiteboard (68x48x6 cm) with aluminum frame, abstract grid (no text), magnets, marker tray, markers, and eraser."
   },
   {
+    "file": "Prop_Gebouw_Hoog.fbx",
+    "preview": "Previews/Prop_Gebouw_Hoog_Front.png",
+    "preview_back": "Previews/Prop_Gebouw_Hoog_Back.png",
+    "width_cm": 464.0,
+    "height_cm": 1367.5,
+    "depth_cm": 364.0,
+    "tris": 1948,
+    "tri_limit": 2200,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_Raam_Gloed_Zacht",
+      "Mat_Raam_Gloed_Warm",
+      "Mat_Raam_Gloed_Koud"
+    ],
+    "sub_objects": [
+      "Prop_Gebouw_Hoog"
+    ],
+    "notes": "Rebuilt nighttime tower block (~4.6x13.7x3.6 m) with lighter grey concrete facade, detail on ALL 4 sides, and 34/70 (~48%) lit windows across 3 glow materials (Mat_Raam_Gloed_Warm, Mat_Raam_Gloed_Koud, Mat_Raam_Gloed_Zacht)."
+  },
+  {
+    "file": "Prop_Gebouw_Middel.fbx",
+    "preview": "Previews/Prop_Gebouw_Middel_Front.png",
+    "preview_back": "Previews/Prop_Gebouw_Middel_Back.png",
+    "width_cm": 566.0,
+    "height_cm": 1045.0,
+    "depth_cm": 386.0,
+    "tris": 1464,
+    "tri_limit": 2200,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_Raam_Gloed_Zacht",
+      "Mat_Raam_Gloed_Warm",
+      "Mat_Raam_Gloed_Koud"
+    ],
+    "sub_objects": [
+      "Prop_Gebouw_Middel"
+    ],
+    "notes": "Rebuilt European mid-rise city block (~5.7x10.5x3.9 m) with lighter warm stone facade, detail on ALL 4 sides, chimneys, and 24/48 (~50%) lit windows across 3 glow materials."
+  },
+  {
+    "file": "Prop_Gebouw_Ziekenhuisvleugel.fbx",
+    "preview": "Previews/Prop_Gebouw_Ziekenhuisvleugel_Front.png",
+    "preview_back": "Previews/Prop_Gebouw_Ziekenhuisvleugel_Back.png",
+    "width_cm": 678.0,
+    "height_cm": 1084.5,
+    "depth_cm": 398.0,
+    "tris": 1980,
+    "tri_limit": 2200,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_Raam_Gloed_Zacht",
+      "Mat_Raam_Gloed_Warm",
+      "Mat_Raam_Gloed_Koud"
+    ],
+    "sub_objects": [
+      "Prop_Gebouw_Ziekenhuisvleugel"
+    ],
+    "notes": "Rebuilt adjacent hospital wing (~6.8x10.8x4.0 m) with lighter concrete facade, spandrels & windows on ALL 4 sides, and 32/72 (~44%) lit windows across 3 glow materials."
+  },
+  {
+    "file": "Prop_Scheidingsgordijn.fbx",
+    "preview": "Previews/Prop_Scheidingsgordijn_Front.png",
+    "preview_back": "Previews/Prop_Scheidingsgordijn_Back.png",
+    "width_cm": 280.0,
+    "height_cm": 240.0,
+    "depth_cm": 16.4,
+    "tris": 656,
+    "tri_limit": 3000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_Scheidingsgordijn"
+    ],
+    "notes": "Closed watertight 3D hospital privacy curtain (1.4 cm solid thickness, outward normals on BOTH front & back \u2014 works with standard single-sided URP shaders) on a 2.8m aluminum ceiling track."
+  },
+  {
+    "file": "Prop_Hartmonitor.fbx",
+    "preview": "Previews/Prop_Hartmonitor_Front.png",
+    "preview_back": "Previews/Prop_Hartmonitor_Back.png",
+    "width_cm": 44.0,
+    "height_cm": 42.0,
+    "depth_cm": 54.4,
+    "tris": 1022,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_Monitor_Scherm"
+    ],
+    "sub_objects": [
+      "Prop_Hartmonitor"
+    ],
+    "notes": "Wall-mounted vital signs monitor on a real dual-jointed articulated swing arm with wall mounting channel (extending ~48 cm from back wall, no portable handle). Material slot 1 (Mat_Monitor_Scherm) is the flat 36x24 cm screen quad matching HeartMonitor.cs."
+  },
+  {
+    "file": "Prop_Wandpaneel.fbx",
+    "preview": "Previews/Prop_Wandpaneel_Front.png",
+    "preview_back": "Previews/Prop_Wandpaneel_Back.png",
+    "width_cm": 180.2,
+    "height_cm": 38.4,
+    "depth_cm": 15.4,
+    "tris": 880,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_Bedlamp_Gloed"
+    ],
+    "sub_objects": [
+      "Prop_Wandpaneel"
+    ],
+    "notes": "Medical headwall unit (180x38x15 cm) with oxygen flowmeter/humidifier, gas outlets, 4 power sockets, nurse-call handset, and over-bed reading lamp solidly mounted via aluminum riser brackets & backplate (zero floating parts; Material slot 1: Mat_Bedlamp_Gloed)."
+  },
+  {
+    "file": "Prop_Ziekenhuisbed.fbx",
+    "preview": "Previews/Prop_Ziekenhuisbed_Front.png",
+    "preview_back": "Previews/Prop_Ziekenhuisbed_Back.png",
+    "width_cm": 107.6,
+    "height_cm": 117.8,
+    "depth_cm": 225.4,
+    "tris": 5768,
+    "tri_limit": 6000,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_HospBed_Metal"
+    ],
+    "sub_objects": [
+      "Bed_Frame",
+      "Rugsteun_Frame"
+    ],
+    "notes": "Upgraded high-detail hospital bed FRAME ONLY (NO bedding/mattress) so Unity can place Luc + fitted mattress/blanket cleanly. Deck top surface Y=0.48m, inner mattress area W=0.90m, Z=-1.04..+1.04m. Separate 'Rugsteun_Frame' pivoted at EXACT backrest hinge Unity local (0, 0.48, -0.28) [Blender (0, +0.28, 0.48)], pre-tilted 32 deg.",
+    "backrest_hinge_unity": [
+      0.0,
+      0.48,
+      -0.28
+    ],
+    "deck_top_y_m": 0.48,
+    "inner_mattress_clearance_m": [
+      0.9,
+      2.08
+    ],
+    "backrest_default_angle_deg": 32.0
+  },
+  {
+    "file": "Prop_Plafondlamp.fbx",
+    "preview": "Previews/Prop_Plafondlamp_Front.png",
+    "preview_back": "Previews/Prop_Plafondlamp_Back.png",
+    "width_cm": 122.0,
+    "height_cm": 7.5,
+    "depth_cm": 62.0,
+    "tris": 384,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas",
+      "Mat_Plafondlamp_Vlak"
+    ],
+    "sub_objects": [
+      "Prop_Plafondlamp"
+    ],
+    "notes": "Upgraded recessed clinical hospital troffer ceiling lamp (122x62x7.5 cm) with stepped trim flange, coffer housing, anti-glare metallic parabolic louvre grid, and recessed diffuser (Material slot 1: Mat_Plafondlamp_Vlak)."
+  },
+  {
+    "file": "Prop_KledingkastZiekenhuis.fbx",
+    "preview": "Previews/Prop_KledingkastZiekenhuis_Front.png",
+    "preview_back": "Previews/Prop_KledingkastZiekenhuis_Back.png",
+    "width_cm": 66.1,
+    "height_cm": 194.5,
+    "depth_cm": 57.1,
+    "tris": 704,
+    "tri_limit": 1500,
+    "within_budget": true,
+    "materials": [
+      "Mat_Props_Neon_Atlas"
+    ],
+    "sub_objects": [
+      "Prop_KledingkastZiekenhuis"
+    ],
+    "notes": "Upgraded twin-compartment hospital patient wardrobe (67x195x57 cm) with upper valuables locker, paneled oak coat door, stainless bow handles, locks, ventilation louvres, side robe hook, and sloped hygienic top."
+  },
+  {
     "file": "Prop_Ziekenhuisbed_Hero.fbx",
     "preview": "Previews/Prop_Ziekenhuisbed_Hero.png",
     "width_cm": 107.4,
     "height_cm": 118.0,
     "depth_cm": 225.4,
-    "tris": 13656,
+    "tris": 13856,
     "tri_limit": 14000,
     "within_budget": true,
     "materials": [
