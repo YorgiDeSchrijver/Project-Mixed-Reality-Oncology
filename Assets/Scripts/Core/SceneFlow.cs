@@ -37,6 +37,23 @@ namespace Oncologie.Core
         public const string YearsScene = "Keuken_Tijdsprong";
         /// <summary>Na de darm eerst de keuken door de jaren, dan pas de outro.</summary>
         public static bool YearsAfterColon = true;
+
+        /// <summary>De ziekenhuiskamer: Luc in het bed, de dokter spreekt. Komt meteen na de darm (het eerste, slechte verloop).</summary>
+        public const string HospitalScene = "Ziekenhuis";
+        /// <summary>Na de darm eerst het ziekenhuis (indien in Build Settings), daarna verder met de jaren/outro.</summary>
+        public static bool HospitalAfterColon = true;
+
+        /// <summary>
+        /// Het nawoord in de keuken, na het ziekenhuis:
+        /// Alone = Luc is er niet meer, de verteller vraagt "wat als hij de test had gedaan?" (daarna de wat-als-jaren);
+        /// AfterWhatIf = terug in de lege keuken na de wat-als-jaren, met de klok om de tijd terug te draaien.
+        /// </summary>
+        public enum Epilogue { None, Alone, AfterWhatIf }
+        private static Epilogue _epilogue;
+        /// <summary>De goede jaren spelen als "wat als" (niet echt gebeurd). Eenmalig uitlezen door de tijdsprong.</summary>
+        private static bool _whatIf;
+        /// <summary>De speler zag de wat-als-jaren al: na de tweede kans meteen naar het goede einde (niet nog eens de jaren).</summary>
+        public static bool WhatIfSeen { get; private set; }
         private static TimelinePart _timelineRequest;
 
         /// <summary>Keuze van de speler in de keuken, blijft bewaard over scene-loads heen.</summary>
@@ -95,13 +112,73 @@ namespace Oncologie.Core
             while (dm != null && dm.IsPlaying && t < 25f) { t += Time.deltaTime; yield return null; }
             yield return Oncologie.IRL.ScreenFader.Instance.Fade(1f, 1.5f, Color.black);
 
-            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene))
+            if (HospitalAfterColon && Application.CanStreamedLevelBeLoaded(HospitalScene))
+            {
+                LoadHospital(); // geen "terug in de keuken"-overgang: je komt meteen in het ziekenhuis terecht
+            }
+            else if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene))
             {
                 Oncologie.IRL.ColonExitTransition.RequestNext(); // "uit de darm"-overgang in de keuken (los te schakelen)
                 LoadYears(PlayerChoice);
             }
             else if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
             else ReturnToIrl();
+        }
+
+        /// <summary>Laadt de ziekenhuiskamer (na de darm, of via het testmenu: H). Altijd het slechte verloop.</summary>
+        public static void LoadHospital()
+        {
+            PlayerChoice = ScreeningChoice.IgnoredTrash;
+            Load(HospitalScene);
+        }
+
+        /// <summary>
+        /// Einde van het ziekenhuis: de lege keuken → "wat als" (de goede jaren) → terug in de lege keuken met de klok
+        /// → zwarte kamer → tweede kans → het goede einde.
+        /// </summary>
+        public static void HospitalFinished() => LoadAlone();
+
+        /// <summary>De lege keuken na het ziekenhuis (Luc is er niet meer), die naar de wat-als-jaren leidt.</summary>
+        public static void LoadAlone()
+        {
+            PlayerChoice = ScreeningChoice.IgnoredTrash;
+            ReturningFromColon = false;
+            _epilogue = Epilogue.Alone;
+            Load(IrlScene);
+        }
+
+        /// <summary>De goede jaren als "wat als hij de test had gedaan?" (in de tijdsprong-scène).</summary>
+        public static void LoadWhatIf()
+        {
+            if (!Application.CanStreamedLevelBeLoaded(YearsScene)) { ReturnAloneAfterWhatIf(); return; }
+            _whatIf = true;
+            LoadYears(ScreeningChoice.InsistedKeys);
+        }
+
+        /// <summary>Einde van de wat-als-jaren: terug naar de lege keuken, nu met de klok om opnieuw te kiezen.</summary>
+        public static void ReturnAloneAfterWhatIf()
+        {
+            WhatIfSeen = true;
+            PlayerChoice = ScreeningChoice.IgnoredTrash;
+            ReturningFromColon = false;
+            _epilogue = Epilogue.AfterWhatIf;
+            Load(IrlScene);
+        }
+
+        /// <summary>Welk nawoord de keuken moet spelen (eenmalig uitlezen).</summary>
+        public static Epilogue ConsumeEpilogue()
+        {
+            var e = _epilogue;
+            _epilogue = Epilogue.None;
+            return e;
+        }
+
+        /// <summary>Spelen de goede jaren als "wat als"? (eenmalig uitlezen)</summary>
+        public static bool ConsumeWhatIf()
+        {
+            bool w = _whatIf;
+            _whatIf = false;
+            return w;
         }
 
         /// <summary>Hulpje om vanuit deze statische klasse een coroutine te draaien.</summary>
@@ -151,6 +228,9 @@ namespace Oncologie.Core
             PlayerChoice = ScreeningChoice.None;
             ReturningFromColon = false;
             SecondChance = false;
+            WhatIfSeen = false;
+            _epilogue = Epilogue.None;
+            _whatIf = false;
         }
 
         /// <summary>Wordt door de IRL-scène aangeroepen zodra de terugkeer verwerkt is.</summary>
@@ -178,6 +258,9 @@ namespace Oncologie.Core
             _enteredFromIrl = false;
             _timelineRequest = TimelinePart.None;
             SecondChance = false;
+            WhatIfSeen = false;
+            _epilogue = Epilogue.None;
+            _whatIf = false;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
