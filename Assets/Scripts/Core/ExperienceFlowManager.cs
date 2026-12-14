@@ -107,7 +107,12 @@ namespace Oncologie.Core
             if (marcCard != null) marcCard.Looked += () => _marcSeen = true;
             if (rewindClock != null) rewindClock.onClicked.AddListener(RewindTime);
 
-            if (SceneFlow.ReturningFromColon)
+            var epilogue = SceneFlow.ConsumeEpilogue();
+            if (epilogue != SceneFlow.Epilogue.None)
+            {
+                _mainRoutine = StartCoroutine(AloneFlow(epilogue == SceneFlow.Epilogue.AfterWhatIf));
+            }
+            else if (SceneFlow.ReturningFromColon)
             {
                 var choice = SceneFlow.PlayerChoice;
                 SceneFlow.ConsumeReturn();
@@ -272,7 +277,9 @@ namespace Oncologie.Core
                 yield return TestKitActivity.Play(this, KitSpot(out var toPlayer), toPlayer);
                 yield return new WaitForSeconds(0.8f);
                 yield return ScreenFader.Instance.Fade(1f, 2f, new Color(1f, 0.95f, 0.85f));
-                SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
+                // De goede jaren zag je al als "wat als": nu meteen naar het goede einde
+                if (SceneFlow.WhatIfSeen) SceneFlow.LoadOutro(ScreeningChoice.InsistedKeys);
+                else SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
             }
             else GoToColon();
         }
@@ -330,6 +337,12 @@ namespace Oncologie.Core
                 yield return new WaitForSeconds(6f);
             }
             else if (infoCard != null) infoCard.SetActive(true);
+            OfferRewindClock(good);
+        }
+
+        /// <summary>Maakt de klok aan de muur klikbaar (tijd terugdraaien / opnieuw beleven) en wijst ernaar.</summary>
+        private void OfferRewindClock(bool good)
+        {
             if (rewindClock != null) rewindClock.SetClickable(true);
             if (rewindClockHighlight != null) rewindClockHighlight.Set(true);
             if (rewindClock != null) Oncologie.UI.LookHint.Show(rewindClock.transform, 0f, "klok");
@@ -337,6 +350,54 @@ namespace Oncologie.Core
                 ? (VR ? "Grijp de klok aan de muur om het verhaal opnieuw te beleven." : "Klik op de klok aan de muur om het verhaal opnieuw te beleven.")
                 : (VR ? "Grijp de klok aan de muur om de tijd terug te draaien en opnieuw te kiezen." : "Klik op de klok aan de muur om de tijd terug te draaien en opnieuw te kiezen."));
             onOutroReached?.Invoke();
+        }
+
+        // =====================================================================
+        // NA HET ZIEKENHUIS: ALLEEN IN DE KEUKEN
+        // =====================================================================
+
+        /// <summary>
+        /// De lege keuken na het ziekenhuis. Eerste keer: Luc is er niet meer, en de verteller vraagt wat er gebeurd
+        /// was als hij de test had gedaan (dan de wat-als-jaren). Na de wat-als-jaren: terug in de lege keuken,
+        /// met de klok om de tijd terug te draaien (zwarte kamer → tweede kans).
+        /// </summary>
+        private IEnumerator AloneFlow(bool afterWhatIf)
+        {
+            SetState(ExperienceState.Outro);
+            playerChoice = ScreeningChoice.IgnoredTrash;
+            ScreenFader.Instance.SetImmediate(1f, afterWhatIf ? Color.white : Color.black);
+            ApplySet(birthday: false, grey: true, future: false);
+            if (envelope != null) envelope.gameObject.SetActive(false);
+            if (lighter != null) lighter.gameObject.SetActive(false);
+            if (candles != null) candles.ExtinguishAll();
+            if (luc != null) luc.gameObject.SetActive(false);
+            if (infoCard != null) infoCard.SetActive(false);
+            if (rewindClock != null) rewindClock.SetClickable(false);
+            SetDaylight(false);
+            EnableGreyGrade();
+
+            if (!afterWhatIf)
+            {
+                yield return new WaitForSeconds(0.8f);
+                yield return ScreenFader.Instance.ShowTitle("Een paar weken later", "De keuken van Luc.", 2.6f);
+                yield return ScreenFader.Instance.Fade(0f, 3f);
+                yield return new WaitForSeconds(3f); // eerst de stilte en de lege stoel laten spreken
+                yield return Seq("Alleen");
+                yield return new WaitForSeconds(1.2f);
+                yield return Seq("Wat_Als");
+                yield return new WaitForSeconds(0.6f);
+                // Naar de verbeelding: zacht naar wit, zoals bij de tweede kans
+                yield return ScreenFader.Instance.Fade(1f, 2.5f, Color.white);
+                SceneFlow.LoadWhatIf();
+                yield break;
+            }
+
+            yield return new WaitForSeconds(0.6f);
+            yield return ScreenFader.Instance.Fade(0f, 3f, Color.white);
+            yield return new WaitForSeconds(1.5f);
+            yield return Seq("Na_Wat_Als");
+            if (infoCard != null) infoCard.SetActive(true);
+            OfferRewindClock(false);
         }
 
         /// <summary>Draait de tijd terug: begint opnieuw bij de verjaardag.</summary>
@@ -501,6 +562,9 @@ namespace Oncologie.Core
             if (Input.GetKeyDown(KeyCode.Alpha8)) SceneFlow.LoadYears(ScreeningChoice.InsistedKeys);
             if (Input.GetKeyDown(KeyCode.Alpha9)) SceneFlow.LoadTimeline(SceneFlow.TimelinePart.Rewind, ScreeningChoice.IgnoredTrash);
             if (Input.GetKeyDown(KeyCode.Alpha0)) SceneFlow.StartSecondChance();
+            if (Input.GetKeyDown(KeyCode.H)) SceneFlow.LoadHospital();
+            if (Input.GetKeyDown(KeyCode.J)) SceneFlow.LoadAlone();
+            if (Input.GetKeyDown(KeyCode.K)) SceneFlow.LoadWhatIf();
         }
 
         private void DebugChoose(ScreeningChoice c)
@@ -531,12 +595,13 @@ namespace Oncologie.Core
                 GUI.Label(new Rect(10, 8, 300, 22), "<color=#ffffffaa>[Tab] testmenu</color>");
                 return;
             }
-            GUILayout.BeginArea(new Rect(10, 10, 360, 270), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10, 10, 360, 290), GUI.skin.box);
             GUILayout.Label($"<b>ONCOLOGIE – IRL test</b>   fase: <color=yellow>{currentState}</color>   keuze: {playerChoice}");
             GUILayout.Label("1 = keuze A (vuilbak)     2 = keuze B (aan Luc)");
             GUILayout.Label("3 = einde slecht           4 = einde goed");
             GUILayout.Label("5 = herstart                 6 = kaarsjes overslaan");
             GUILayout.Label("Jaren: 7 = slecht  8 = goed   9 = zwarte kamer   0 = tweede kans");
+            GUILayout.Label("H = ziekenhuis   J = keuken alleen   K = wat als (goede jaren)");
             GUILayout.Label("Klik = pakken/loslaten · E = gebruiken · scroll = afstand");
             GUILayout.Label("Esc = muiscursor vrijgeven");
             GUILayout.EndArea();

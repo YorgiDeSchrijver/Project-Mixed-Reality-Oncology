@@ -52,6 +52,8 @@ namespace Oncologie.IRL
         private Transform _hourHand, _minuteHand;
         private int _shownMonth = -1;
         private bool _menu, _fast;
+        /// <summary>De goede jaren als verbeelding ("wat als hij de test had gedaan?"), na het ziekenhuis.</summary>
+        private bool _whatIf;
         private float _heartInterval;
         private Transform _heartSource;
 
@@ -72,6 +74,7 @@ namespace Oncologie.IRL
             if (flow == null) flow = FindAnyObjectByType<ExperienceFlowManager>(FindObjectsInactive.Include);
             var choice = SceneFlow.PlayerChoice != ScreeningChoice.None ? SceneFlow.PlayerChoice : defaultChoice;
             bool good = choice == ScreeningChoice.InsistedKeys;
+            _whatIf = SceneFlow.ConsumeWhatIf() && good;
 
             ScreenFader.Instance.SetImmediate(1f, Color.black);
             yield return null; // rig-keuze is dan gebeurd
@@ -110,9 +113,10 @@ namespace Oncologie.IRL
         {
             var air = _sound.Loop(Synth.Sound.Air, 0.25f, 3f);
             StartCoroutine(Ticking(1f, 6f));
-            yield return ScreenFader.Instance.Fade(0f, 2.5f, Color.black);
+            yield return ScreenFader.Instance.Fade(0f, 2.5f, _whatIf ? Color.white : Color.black);
             LookHint.Show(_calendar, 8f, "kalender");
-            yield return Say("Deze keer doet Luc de test. Kijk naar de klok en de kalender aan de muur.", 5f);
+            if (_whatIf) yield return Say("Stel dat Luc die dag de test had gedaan. Kijk naar de klok en de kalender aan de muur.", 5.5f);
+            else yield return Say("Deze keer doet Luc de test. Kijk naar de klok en de kalender aan de muur.", 5f);
             yield return Say("De tijd gaat verder.", 3f);
 
             var pad = _sound.Loop(Synth.Sound.PadBright, 0.45f, 4f);
@@ -147,6 +151,13 @@ namespace Oncologie.IRL
 
             _sound.FadeOut(pad, 2f);
             _sound.FadeOut(air, 2f);
+            if (_whatIf)
+            {
+                // Terug uit de verbeelding: wit, en dan de lege keuken
+                yield return ScreenFader.Instance.Fade(1f, 2.5f, Color.white);
+                SceneFlow.ReturnAloneAfterWhatIf();
+                yield break;
+            }
             yield return ScreenFader.Instance.Fade(1f, 2f, Color.black);
             SceneFlow.ReturnToIrl();
         }
@@ -483,6 +494,8 @@ namespace Oncologie.IRL
                 if (Input.GetKeyDown(KeyCode.Alpha2)) { Time.timeScale = 1f; SceneFlow.LoadYears(ScreeningChoice.InsistedKeys); }
                 if (Input.GetKeyDown(KeyCode.Alpha3)) { Time.timeScale = 1f; ColonExitTransition.RequestNext(); SceneFlow.LoadYears(ScreeningChoice.IgnoredTrash); }
                 if (Input.GetKeyDown(KeyCode.Alpha4)) { Time.timeScale = 1f; SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
+                if (Input.GetKeyDown(KeyCode.H)) { Time.timeScale = 1f; SceneFlow.LoadHospital(); }
+                if (Input.GetKeyDown(KeyCode.K)) { Time.timeScale = 1f; SceneFlow.LoadWhatIf(); }
             }
             if (Input.GetKeyDown(KeyCode.F)) { _fast = !_fast; Time.timeScale = _fast ? 4f : 1f; }
         }
@@ -506,6 +519,7 @@ namespace Oncologie.IRL
             GUILayout.Label("1 = slecht (3 jaar)     2 = goed (2 jaar)");
             GUILayout.Label("3 = slecht, met 'uit de darm'-overgang");
             GUILayout.Label($"4 = naar de keuken     F = 4× sneller ({(_fast ? "aan" : "uit")})");
+            GUILayout.Label("H = ziekenhuis     K = wat als (goede jaren)");
             GUILayout.EndArea();
         }
     }
