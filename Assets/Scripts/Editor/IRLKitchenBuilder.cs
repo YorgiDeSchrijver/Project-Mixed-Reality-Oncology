@@ -454,10 +454,15 @@ public static class IRLKitchenBuilder
         Magnet(fr, new Vector3(-0.23f, 1.73f, -0.66f), B_BLUE);
 
         // ---- Kookeiland (x -3.0..-1.9, z -0.4..1.0), barkrukken aan de eethoekkant (props) ----
-        Box("Island_Carcass", p, new Vector3(-2.45f, 0.49f, 0.3f), new Vector3(1.06f, 0.78f, 1.36f), trim, FaceUV.Atlas(R_WHITE));
+        // Kast 2 cm smaller aan de kant van de fronten: de deurtjes/laden liggen er nu vóór i.p.v. in hetzelfde vlak
+        // (anders flikkeren wit en eik door elkaar = "clipping")
+        Box("Island_Carcass", p, new Vector3(-2.44f, 0.49f, 0.3f), new Vector3(1.04f, 0.78f, 1.36f), trim, FaceUV.Atlas(R_WHITE));
         Box("Island_Plinth", p, new Vector3(-2.45f, 0.05f, 0.3f), new Vector3(1.0f, 0.1f, 1.3f), trim, FaceUV.Atlas(R_BLACK));
         Box("Island_Worktop", p, new Vector3(-2.33f, 0.9f, 0.3f), new Vector3(1.34f, 0.04f, 1.44f), M["M_Worktop"], FaceUV.Tiled(1.2f));
         Box("Island_Panel", p, new Vector3(-1.91f, 0.49f, 0.3f), new Vector3(0.02f, 0.78f, 1.36f), oak, FaceUV.Tiled(0.9f));
+        // Eiken zijpanelen aan beide uiteinden (afgewerkt eiland, geen kale witte kast)
+        Box("Island_End_South", p, new Vector3(-2.44f, 0.49f, -0.39f), new Vector3(1.08f, 0.78f, 0.02f), oak, FaceUV.Tiled(0.9f));
+        Box("Island_End_North", p, new Vector3(-2.44f, 0.49f, 0.99f), new Vector3(1.08f, 0.78f, 0.02f), oak, FaceUV.Tiled(0.9f));
         var island = Frame("Frame_Eiland", p, new Vector3(-2.38f, 0, 0.3f), 90); // fronten naar de kookplaat (-X)
         Door(island, "Door_IslandA", -0.68f, -0.23f, 0.11f, 0.87f);
         Drawers(island, "Drawer_Island", -0.23f, 0.23f);
@@ -479,13 +484,14 @@ public static class IRLKitchenBuilder
         Box("Table_ApronA", p, c + new Vector3(0, 0.68f, 0.37f), new Vector3(1.38f, 0.08f, 0.025f), oak, FaceUV.Tiled(1.2f));
         Box("Table_ApronB", p, c + new Vector3(0, 0.68f, -0.37f), new Vector3(1.38f, 0.08f, 0.025f), oak, FaceUV.Tiled(1.2f));
 
-        // Stoelen ingeschoven (zitting half onder het tafelblad), zodat je vanachter de stoelen makkelijk over de
-        // tafel reikt. Elk een tikje anders gedraaid/verschoven: zo staan stoelen in een echte keuken.
-        Chair(p, c + new Vector3(-0.41f, 0, -0.59f), 183);
-        Chair(p, c + new Vector3(0.42f, 0, -0.57f), 177.5f);
-        Chair(p, c + new Vector3(-0.39f, 0, 0.59f), -2.5f);
-        Chair(p, c + new Vector3(0.39f, 0, 0.62f), 4f);
-        Chair(p, c + new Vector3(-0.93f, 0, 0.02f), -87f);
+        // Vier stoelen, echt ingeschoven: zitting onder het tafelblad, rugleuning net tegen de tafelrand (geen
+        // overlap met blad, schort of poten). Zo staan ze niet in de weg en reik je makkelijk over de tafel.
+        // Een tikje anders gedraaid, zoals in een echte keuken. (De vijfde stoel aan het eiland-uiteinde is weg:
+        // die stond klem tegen de barkrukken.)
+        Chair(p, c + new Vector3(-0.41f, 0, -0.32f), 182f);
+        Chair(p, c + new Vector3(0.42f, 0, -0.32f), 178.5f);
+        Chair(p, c + new Vector3(-0.39f, 0, 0.32f), -1.5f);
+        Chair(p, c + new Vector3(0.39f, 0, 0.33f), 2f);
 
         var rug = QuadObj("Rug", p, c + new Vector3(0, 0.004f, 0), new Vector3(90, 0, 0), 2.7f, 1.9f, M["M_Rug"], new Rect(0, 0, 1, 1));
         rug.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -503,6 +509,8 @@ public static class IRLKitchenBuilder
         }
         Box("Seat", root, new Vector3(0, 0.45f, 0), new Vector3(0.44f, 0.045f, 0.42f), fabric, FaceUV.Tiled(0.5f));
         Box("Back", root, new Vector3(0, 0.8f, 0.2f), new Vector3(0.38f, 0.26f, 0.03f), fabric, FaceUV.Tiled(0.5f));
+        // Geen botsvolumes: ingeschoven blokkeert de tafel al, en in VR duwden de stoelen je anders weg
+        foreach (var col in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
         return root.gameObject;
     }
 
@@ -726,6 +734,18 @@ public static class IRLKitchenBuilder
         var livingGo = Obj("Living_Light", root, new Vector3(3.78f, 1.45f, -0.25f));
         var ll = livingGo.AddComponent<Light>();
         ll.type = LightType.Point; ll.range = 4f; ll.intensity = 0.8f; ll.color = new Color(1f, 0.8f, 0.55f); ll.shadows = LightShadows.None;
+
+        // Reflecties: zonder probe weerspiegelen glanzende vlakken (witte kasten, werkblad) een zwarte omgeving,
+        // en worden ze onder een schuine hoek pikzwart. Deze probe fotografeert de keuken één keer bij het laden.
+        var probe = Obj("Reflectie_Keuken", root, new Vector3(-1.4f, 1.3f, 0f)).AddComponent<ReflectionProbe>();
+        probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+        probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+        probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+        probe.resolution = 128;
+        probe.boxProjection = true;
+        probe.size = new Vector3(X1 - X0, H, Z1 - Z0);
+        probe.center = new Vector3((X0 + X1) / 2f + 1.4f, H / 2f - 1.3f, 0f);
+        probe.intensity = 0.9f;
         return refs;
     }
 
