@@ -138,6 +138,7 @@ namespace Oncologie.Core
             ApplySet(birthday: true, grey: false, future: false);
             SetDaylight(true);
             if (envelope != null) envelope.SetInteractable(false);
+            if (lighter != null) lighter.SetInteractable(false); // pas pakken in de kaarsjes-stap (VR pakt al bij nadering)
             if (rewindClock != null) rewindClock.SetClickable(false);
             if (infoCard != null) infoCard.SetActive(false);
             if (marcCard != null) marcCard.armed = false;
@@ -152,7 +153,7 @@ namespace Oncologie.Core
             SetState(ExperienceState.Candles);
             if (lighter != null) { lighter.SetInteractable(true); lighter.ShowHint(true); }
             HintDisplay.Show(VR
-                ? "Grijp de aansteker (grip-knop) en houd het vlammetje bij elk kaarsje."
+                ? "Steek je hand uit naar de aansteker: hij blijft in je hand. Houd het vlammetje bij elk kaarsje."
                 : "Klik op de aansteker om hem te pakken en houd het vlammetje bij de kaarsjes.  (scrollwiel = dichter/verder)");
 
             float t = 0; bool reminded = false;
@@ -191,7 +192,7 @@ namespace Oncologie.Core
             SetState(ExperienceState.Envelope);
             if (envelope != null) { envelope.SetInteractable(true); envelope.ShowHint(true); }
             HintDisplay.Show(VR
-                ? "Ga naar de koelkast en grijp de envelop."
+                ? "Ga naar de koelkast en steek je hand uit naar de envelop."
                 : "Loop naar de koelkast (WASD) en klik op de envelop.");
             if (envelope != null) Oncologie.UI.LookHint.Show(envelope.transform);
 
@@ -217,7 +218,7 @@ namespace Oncologie.Core
             if (lucZone != null) lucZone.Armed = true;
             if (trashZone != null) trashZone.Armed = true;
             HintDisplay.Show(VR
-                ? "Trigger = brief lezen.  Geef de envelop aan Luc (houd hem bij zijn hand) of gooi hem in de vuilbak."
+                ? "Druk met je wijsvinger (trigger) om de brief te lezen.  Geef de envelop aan Luc (houd hem bij zijn hand) of gooi hem in de vuilbak."
                 : "E / rechtermuis = brief lezen.  Houd de envelop bij Luc's hand om hem te geven, of boven de vuilbak om hem weg te gooien.");
             if (luc != null) luc.PlayGesture("Dismiss", 4.3f);       // "Gooi hem gerust in de vuilbak."
             yield return Seq("Envelop_Gepakt");
@@ -464,7 +465,7 @@ namespace Oncologie.Core
             yield return Seq("Tweede_Kans");
 
             if (envelope != null) { envelope.SetInteractable(true); envelope.ShowHint(true); Oncologie.UI.LookHint.Show(envelope.transform); }
-            HintDisplay.Show(VR ? "Ga naar de koelkast en grijp de envelop." : "Loop naar de koelkast (WASD) en klik op de envelop.");
+            HintDisplay.Show(VR ? "Ga naar de koelkast en steek je hand uit naar de envelop." : "Loop naar de koelkast (WASD) en klik op de envelop.");
             float t = 0f; bool reminded = false;
             while (envelope != null && !envelope.HasBeenGrabbed)
             {
