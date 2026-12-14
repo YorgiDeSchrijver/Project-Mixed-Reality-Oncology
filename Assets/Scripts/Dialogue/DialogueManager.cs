@@ -274,6 +274,19 @@ namespace Oncologie.Dialogue
                 Narrator("Toen de dokter de tumor vond, was de kanker al uitgezaaid.", 5.0f),
                 Narrator("Darmkanker geeft in het begin geen klachten. De stoelgangtest vindt het vóór je iets voelt.", 6.0f));
 
+            // Na het ziekenhuis: de lege keuken, de wat-als-vraag, en terug na de wat-als-jaren
+            Add("Alleen", "Na het ziekenhuis: Luc is er niet meer",
+                Narrator("Zijn stoel aan het hoofd van de tafel blijft leeg.", 4.0f),
+                Narrator("Darmkanker begint stil. Toen Luc er last van kreeg, was het al te laat.", 5.5f));
+
+            Add("Wat_Als", "De vraag die blijft",
+                Narrator("Die brief lag hier, op zijn verjaardag. Vijf minuten, gewoon thuis.", 5.0f),
+                Narrator("Wat als hij die dag de test had gedaan?", 4.0f));
+
+            Add("Na_Wat_Als", "Terug in de lege keuken, na de wat-als-jaren",
+                Narrator("Zo had het kunnen gaan. Maar zo is het niet gegaan.", 4.5f),
+                Narrator("Darmkanker geeft in het begin geen klachten. De stoelgangtest vindt het vóór je iets voelt.", 6.0f));
+
             Add("Einde_Goed", "Twee jaar later: Luc deed de test",
                 Luc("Die test vond een beetje bloed dat ik zelf nooit had gezien.", 4.5f),
                 Luc("Bij de coloscopie hebben ze dat poliepje er meteen uitgehaald. Weg. Gewoon weg.", 5.0f),

@@ -42,6 +42,18 @@ namespace Oncologie.Core
         public const string HospitalScene = "Ziekenhuis";
         /// <summary>Na de darm eerst het ziekenhuis (indien in Build Settings), daarna verder met de jaren/outro.</summary>
         public static bool HospitalAfterColon = true;
+
+        /// <summary>
+        /// Het nawoord in de keuken, na het ziekenhuis:
+        /// Alone = Luc is er niet meer, de verteller vraagt "wat als hij de test had gedaan?" (daarna de wat-als-jaren);
+        /// AfterWhatIf = terug in de lege keuken na de wat-als-jaren, met de klok om de tijd terug te draaien.
+        /// </summary>
+        public enum Epilogue { None, Alone, AfterWhatIf }
+        private static Epilogue _epilogue;
+        /// <summary>De goede jaren spelen als "wat als" (niet echt gebeurd). Eenmalig uitlezen door de tijdsprong.</summary>
+        private static bool _whatIf;
+        /// <summary>De speler zag de wat-als-jaren al: na de tweede kans meteen naar het goede einde (niet nog eens de jaren).</summary>
+        public static bool WhatIfSeen { get; private set; }
         private static TimelinePart _timelineRequest;
 
         /// <summary>Keuze van de speler in de keuken, blijft bewaard over scene-loads heen.</summary>
@@ -121,13 +133,52 @@ namespace Oncologie.Core
         }
 
         /// <summary>
-        /// Einde van het ziekenhuis: voorlopig verder naar de keuken door de jaren (slecht verloop) en de outro.
-        /// Hier later de "alleen in de keuken + tijdlijn"-scène inpluggen.
+        /// Einde van het ziekenhuis: de lege keuken → "wat als" (de goede jaren) → terug in de lege keuken met de klok
+        /// → zwarte kamer → tweede kans → het goede einde.
         /// </summary>
-        public static void HospitalFinished()
+        public static void HospitalFinished() => LoadAlone();
+
+        /// <summary>De lege keuken na het ziekenhuis (Luc is er niet meer), die naar de wat-als-jaren leidt.</summary>
+        public static void LoadAlone()
         {
-            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene)) LoadYears(ScreeningChoice.IgnoredTrash);
-            else LoadOutro(ScreeningChoice.IgnoredTrash);
+            PlayerChoice = ScreeningChoice.IgnoredTrash;
+            ReturningFromColon = false;
+            _epilogue = Epilogue.Alone;
+            Load(IrlScene);
+        }
+
+        /// <summary>De goede jaren als "wat als hij de test had gedaan?" (in de tijdsprong-scène).</summary>
+        public static void LoadWhatIf()
+        {
+            if (!Application.CanStreamedLevelBeLoaded(YearsScene)) { ReturnAloneAfterWhatIf(); return; }
+            _whatIf = true;
+            LoadYears(ScreeningChoice.InsistedKeys);
+        }
+
+        /// <summary>Einde van de wat-als-jaren: terug naar de lege keuken, nu met de klok om opnieuw te kiezen.</summary>
+        public static void ReturnAloneAfterWhatIf()
+        {
+            WhatIfSeen = true;
+            PlayerChoice = ScreeningChoice.IgnoredTrash;
+            ReturningFromColon = false;
+            _epilogue = Epilogue.AfterWhatIf;
+            Load(IrlScene);
+        }
+
+        /// <summary>Welk nawoord de keuken moet spelen (eenmalig uitlezen).</summary>
+        public static Epilogue ConsumeEpilogue()
+        {
+            var e = _epilogue;
+            _epilogue = Epilogue.None;
+            return e;
+        }
+
+        /// <summary>Spelen de goede jaren als "wat als"? (eenmalig uitlezen)</summary>
+        public static bool ConsumeWhatIf()
+        {
+            bool w = _whatIf;
+            _whatIf = false;
+            return w;
         }
 
         /// <summary>Hulpje om vanuit deze statische klasse een coroutine te draaien.</summary>
@@ -177,6 +228,9 @@ namespace Oncologie.Core
             PlayerChoice = ScreeningChoice.None;
             ReturningFromColon = false;
             SecondChance = false;
+            WhatIfSeen = false;
+            _epilogue = Epilogue.None;
+            _whatIf = false;
         }
 
         /// <summary>Wordt door de IRL-scène aangeroepen zodra de terugkeer verwerkt is.</summary>
@@ -204,6 +258,9 @@ namespace Oncologie.Core
             _enteredFromIrl = false;
             _timelineRequest = TimelinePart.None;
             SecondChance = false;
+            WhatIfSeen = false;
+            _epilogue = Epilogue.None;
+            _whatIf = false;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
