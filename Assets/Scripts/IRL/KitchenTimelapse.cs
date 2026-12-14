@@ -483,6 +483,7 @@ namespace Oncologie.IRL
                 if (Input.GetKeyDown(KeyCode.Alpha2)) { Time.timeScale = 1f; SceneFlow.LoadYears(ScreeningChoice.InsistedKeys); }
                 if (Input.GetKeyDown(KeyCode.Alpha3)) { Time.timeScale = 1f; ColonExitTransition.RequestNext(); SceneFlow.LoadYears(ScreeningChoice.IgnoredTrash); }
                 if (Input.GetKeyDown(KeyCode.Alpha4)) { Time.timeScale = 1f; SceneFlow.ResetSession(); SceneFlow.ReloadIrl(); }
+                if (Input.GetKeyDown(KeyCode.H)) { Time.timeScale = 1f; SceneFlow.LoadHospital(); }
             }
             if (Input.GetKeyDown(KeyCode.F)) { _fast = !_fast; Time.timeScale = _fast ? 4f : 1f; }
         }
@@ -506,6 +507,7 @@ namespace Oncologie.IRL
             GUILayout.Label("1 = slecht (3 jaar)     2 = goed (2 jaar)");
             GUILayout.Label("3 = slecht, met 'uit de darm'-overgang");
             GUILayout.Label($"4 = naar de keuken     F = 4× sneller ({(_fast ? "aan" : "uit")})");
+            GUILayout.Label("H = ziekenhuis");
             GUILayout.EndArea();
         }
     }

@@ -37,6 +37,11 @@ namespace Oncologie.Core
         public const string YearsScene = "Keuken_Tijdsprong";
         /// <summary>Na de darm eerst de keuken door de jaren, dan pas de outro.</summary>
         public static bool YearsAfterColon = true;
+
+        /// <summary>De ziekenhuiskamer: Luc in het bed, de dokter spreekt. Komt meteen na de darm (het eerste, slechte verloop).</summary>
+        public const string HospitalScene = "Ziekenhuis";
+        /// <summary>Na de darm eerst het ziekenhuis (indien in Build Settings), daarna verder met de jaren/outro.</summary>
+        public static bool HospitalAfterColon = true;
         private static TimelinePart _timelineRequest;
 
         /// <summary>Keuze van de speler in de keuken, blijft bewaard over scene-loads heen.</summary>
@@ -95,13 +100,34 @@ namespace Oncologie.Core
             while (dm != null && dm.IsPlaying && t < 25f) { t += Time.deltaTime; yield return null; }
             yield return Oncologie.IRL.ScreenFader.Instance.Fade(1f, 1.5f, Color.black);
 
-            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene))
+            if (HospitalAfterColon && Application.CanStreamedLevelBeLoaded(HospitalScene))
+            {
+                LoadHospital(); // geen "terug in de keuken"-overgang: je komt meteen in het ziekenhuis terecht
+            }
+            else if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene))
             {
                 Oncologie.IRL.ColonExitTransition.RequestNext(); // "uit de darm"-overgang in de keuken (los te schakelen)
                 LoadYears(PlayerChoice);
             }
             else if (TimelineAfterColon && Application.CanStreamedLevelBeLoaded(TimelineScene)) LoadTimeline(TimelinePart.Finale, PlayerChoice);
             else ReturnToIrl();
+        }
+
+        /// <summary>Laadt de ziekenhuiskamer (na de darm, of via het testmenu: H). Altijd het slechte verloop.</summary>
+        public static void LoadHospital()
+        {
+            PlayerChoice = ScreeningChoice.IgnoredTrash;
+            Load(HospitalScene);
+        }
+
+        /// <summary>
+        /// Einde van het ziekenhuis: voorlopig verder naar de keuken door de jaren (slecht verloop) en de outro.
+        /// Hier later de "alleen in de keuken + tijdlijn"-scène inpluggen.
+        /// </summary>
+        public static void HospitalFinished()
+        {
+            if (YearsAfterColon && Application.CanStreamedLevelBeLoaded(YearsScene)) LoadYears(ScreeningChoice.IgnoredTrash);
+            else LoadOutro(ScreeningChoice.IgnoredTrash);
         }
 
         /// <summary>Hulpje om vanuit deze statische klasse een coroutine te draaien.</summary>
