@@ -999,7 +999,11 @@ public static class IRLKitchenBuilder
         {
             rig.xrRig.transform.SetPositionAndRotation(r.playerStart.position, r.playerStart.rotation);
             var origin = rig.xrRig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
-            if (origin != null) origin.RequestedTrackingOriginMode = Unity.XR.CoreUtils.XROrigin.TrackingOriginMode.Floor; // echte lengte van de speler
+            if (origin != null)
+            {
+                origin.RequestedTrackingOriginMode = Unity.XR.CoreUtils.XROrigin.TrackingOriginMode.Floor; // echte lengte van de speler
+                origin.CameraYOffset = 1.62f; // normale volwassen ooghoogte als Device-fallback
+            }
             rig.xrRig.SetActive(false);
         }
 

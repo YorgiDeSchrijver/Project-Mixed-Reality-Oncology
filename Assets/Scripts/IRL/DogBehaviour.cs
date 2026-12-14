@@ -48,7 +48,7 @@ namespace Oncologie.IRL
 
         [Header("Liggen")]
         [Tooltip("Hoeveel het lijf zakt als hij ligt (m).")]
-        public float lieDrop = 0.19f;
+        public float lieDrop = 0.146f;
 
         private enum State { Sleeping, Waking, Standing, Petting, Tired }
 
@@ -110,6 +110,7 @@ namespace Oncologie.IRL
             _lie = 1f; _headDown = 1f;
             _nextGlance = 4f;
             Evaluate(true);
+            if (_ready) Animate(0f);
         }
 
         private void Update()
@@ -194,13 +195,22 @@ namespace Oncologie.IRL
             _lookWeight = Mathf.Lerp(_lookWeight, look, k);
             _tilt = Mathf.Lerp(_tilt, tilt, k);
 
-            // Liggen: lijf zakt, voorpoten naar voren plat op de grond, achterpoten onder het lijf
-            lijf.localPosition = _lijfPos + Vector3.down * (lieDrop * _lie);
+            // Liggen: lijf zakt langs de boog van de poten (1 - cos) zodat de poten tijdens het zakken/opstaan niet door de mand of vloer prikken.
+            // Voorpoten rusten naar voren op het kussen, achterpoten vouwen vlak en licht naar binnen langs de flanken.
+            float dropFactor = 1f - Mathf.Cos(_lie * Mathf.PI * 0.5f);
+            lijf.localPosition = _lijfPos + Vector3.down * (lieDrop * dropFactor);
             for (int i = 0; i < voorpoten.Length; i++)
-                if (voorpoten[i] != null) voorpoten[i].localRotation = _voorRot[i] * Quaternion.Euler(-88f * _lie, 0f, 0f);
+            {
+                if (voorpoten[i] == null) continue;
+                float side = voorpoten[i].localPosition.x >= 0f ? 1f : -1f;
+                voorpoten[i].localRotation = _voorRot[i] * Quaternion.Euler(-82f * _lie, side * 5f * _lie, 0f);
+            }
             for (int i = 0; i < achterpoten.Length; i++)
-                if (achterpoten[i] != null)
-                    achterpoten[i].localRotation = _achterRot[i] * Quaternion.Euler(-55f * _lie, 0f, 0f); // onder het lijf, uit het zicht
+            {
+                if (achterpoten[i] == null) continue;
+                float side = achterpoten[i].localPosition.x >= 0f ? 1f : -1f;
+                achterpoten[i].localRotation = _achterRot[i] * Quaternion.Euler(-85f * _lie, -side * 12f * _lie, -side * 22f * _lie);
+            }
 
             // Kijken: naar de speler (of in "Moe" bij geen speler: naar de deur, schuin naar links)
             var target = Quaternion.identity;

@@ -17,9 +17,9 @@ namespace Oncologie.IRL
         protected override void Awake()
         {
             base.Awake();
-            // VR: rechtop in je vuist, licht naar voren gekanteld zodat het vlammetje makkelijk bij de lontjes komt.
-            vrHoldOffset = new Vector3(0f, 0.02f, 0.04f);
-            vrHoldEuler = new Vector3(60f, 0f, 0f);
+            // VR: rechtop in je vuist, licht naar voren gekanteld zodat het vlammetje natuurlijk bij de lontjes komt.
+            vrHoldOffset = new Vector3(0f, 0.01f, 0.06f);
+            vrHoldEuler = new Vector3(32f, 0f, 0f);
             returnHomeWhenReleased = true; // als de kaarsjes branden, gaat de aansteker vanzelf terug op tafel
             if (flame != null) flame.SetActive(false);
         }

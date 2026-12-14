@@ -78,9 +78,9 @@ public static class KitchenPropsDresser
         (Woon + "Prop_Zetel",             Group.Always,       new Vector3(2.05f, 0f, -1.45f),      90f),
 
         // ---- Woonkamer (decor) ----
-        (Woon + "Prop_Hondenmand",        Group.Always,       new Vector3(2.3f, 0f, 0.1f),         -90f), // ingang naar het hekje
+        (Woon + "Prop_Hondenmand",        Group.Always,       new Vector3(2.29f, 0f, 0.10f),       -90f), // ingang naar het hekje
         (Woon + "Prop_Hondenkommen",      Group.Always,       new Vector3(2.45f, 0f, 0.95f),       -90f),
-        (Woon + "Prop_Hondenspeeltje",    Group.Always,       new Vector3(2.75f, 0f, -0.2f),       35f),
+        (Woon + "Prop_Hondenspeeltje",    Group.Always,       new Vector3(2.74f, 0f, 0.56f),       35f),
         (Woon + "Prop_TVMeubel",          Group.Always,       new Vector3(3.79f, 0f, -1.35f),      -90f),
         (Woon + "Prop_Vloerkleed",        Group.Always,       new Vector3(3.0f, 0f, -1.4f),        90f),
         (Woon + "Prop_Salontafel",        Group.Always,       new Vector3(3.0f, 0f, -1.4f),        90f),
@@ -94,11 +94,13 @@ public static class KitchenPropsDresser
     private static readonly Vector3 StairPos = new Vector3(3.31f, 0f, 2.04f);
     private static readonly Vector3 StairScale = new Vector3(0.75f, 1f, -1f);
 
-    // ---- De hond: in zijn mand, kop naar het hekje. Slecht einde: de oude hond ligt voor Luc's lege leunstoel. ----
-    private static readonly Vector3 DogPos = new Vector3(2.3f, 0.06f, 0.1f);
+    // ---- De hond: midden op het kussen van zijn mand, kop naar het hekje. Slecht einde: de oude hond ligt vóór Luc's lege leunstoel. ----
+    // De mand wordt iets dieper gemaakt (lokale Z) zodat alle vier de poten staand én liggend volledig op het kussen passen.
+    private static readonly Vector3 DogBedScale = new Vector3(1.02f, 0.90f, 1.32f);
+    private static readonly Vector3 DogPos = new Vector3(2.22f, 0.103f, 0.10f);
     private const float DogYaw = -90f;
-    private static readonly Vector3 TiredPos = new Vector3(3.1f, 0f, 0.0f);
-    private const float TiredYaw = -135f; // staart bij de stoel, kop naar het hekje
+    private static readonly Vector3 TiredPos = new Vector3(3.06f, 0.014f, -0.54f);
+    private const float TiredYaw = -55f; // op het vloerkleed vóór Luc's lege leunstoel, kop richting het hekje
 
     [MenuItem("Oncologie/Richt keuken in (extra props)")]
     public static void Dress()
@@ -126,6 +128,10 @@ public static class KitchenPropsDresser
         {
             var go = Place(file, groups[(int)group], pos, yaw);
             if (go == null) continue;
+            if (file.EndsWith("Prop_Hondenmand"))
+            {
+                go.transform.localScale = DogBedScale;
+            }
             if (file.EndsWith("Prop_Gordijnen"))
             {
                 // Zoals geleverd hangen de twee panelen bijna dicht (enkel een spleet licht): open ze naar opzij.
