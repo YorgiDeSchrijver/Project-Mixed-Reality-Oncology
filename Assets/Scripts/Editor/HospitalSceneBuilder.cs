@@ -736,7 +736,7 @@ public static class HospitalSceneBuilder
         placeholder = ph.gameObject;
 
         // Het echte dokter-model (statische meshes in A-pose): armen omlaag gebogen in een gegenereerde kopie van de jas
-        Vector3? rightHand = null;
+        Vector3? rightHand = null, leftHand = null;
         var docAsset = AssetDatabase.LoadAssetAtPath<GameObject>(DoctorModelPath);
         if (docAsset != null)
         {
@@ -744,8 +744,20 @@ public static class HospitalSceneBuilder
             model.name = "Dokter_Model";
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             var body = model.transform.Find("body");
-            if (body != null) rightHand = ArmsDown(model.transform, body);
+            if (body != null) { var hands = PoseArms(model.transform, body); rightHand = hands.Item1; leftHand = hands.Item2; }
+            // Hoofd en haar onder een nek-pivot, zodat het hoofd de speler kan volgen
+            var neck = new GameObject("Nek_Pivot").transform;
+            neck.SetParent(model.transform, false);
+            neck.localPosition = new Vector3(0f, 1.58f, -0.02f);
+            foreach (var part in new[] { "head", "hair" })
+            {
+                var t = model.transform.Find(part);
+                if (t != null) t.SetParent(neck, true);
+            }
+            var look = doc.gameObject.AddComponent<DoctorHeadLook>();
+            look.neck = neck;
             ph.gameObject.SetActive(false);
         }
         else Debug.LogWarning("Ziekenhuis: dokter-model ontbreekt (" + DoctorModelPath + "), placeholder blijft.");
@@ -754,12 +766,13 @@ public static class HospitalSceneBuilder
         var board = Group("Klembord", doc);
         board.localPosition = new Vector3(0f, 1.12f, 0.3f);
         var boardModel = Model("Klembord", board, Vector3.zero, Quaternion.identity);
-        if (boardModel != null && rightHand.HasValue)
+        if (boardModel != null && rightHand.HasValue && leftHand.HasValue)
         {
-            // In de rechterhand, langs het been: hij houdt het bovenaan vast, papier naar buiten
-            board.localPosition = rightHand.Value + new Vector3(0.035f, -0.27f, 0.02f);
-            board.localRotation = Quaternion.Euler(0f, 90f, -4f);
-            boardModel.transform.localPosition = Vector3.zero;
+            // Met beide handen voor zich, schuin naar zijn gezicht zoals je een dossier leest (klem van hem weg)
+            var mid = (rightHand.Value + leftHand.Value) / 2f;
+            board.localPosition = mid + new Vector3(0f, 0.035f, 0.03f);
+            board.localRotation = Quaternion.Euler(-50f, 180f, 0f);
+            boardModel.transform.localPosition = new Vector3(0f, -0.16f, 0f);
             boardModel.transform.localRotation = Quaternion.identity;
         }
         else if (boardModel != null)
@@ -917,51 +930,68 @@ public static class HospitalSceneBuilder
     // =====================================================================
 
     /// <summary>
-    /// Het dokter-model heeft geen skelet en staat in A-pose. We buigen beide mouwen (met handen) rond de schouder naar
-    /// beneden in een kopie van de mesh (Generated/Doctor_Body_ArmenOmlaag.asset). Geeft de rechterhand terug (in modelruimte).
+    /// Het dokter-model heeft geen skelet en staat in A-pose. We poseren de mouwen (met handen) in een kopie van de mesh
+    /// (Generated/Doctor_Body_Pose.asset): schouder omlaag en iets naar voren, elleboog 80 graden gebogen zodat de
+    /// onderarmen naar voren en licht naar binnen wijzen (een klembord vasthouden). Geeft beide handen terug (modelruimte).
     /// </summary>
-    private static Vector3 ArmsDown(Transform model, Transform body)
+    private static (Vector3, Vector3) PoseArms(Transform model, Transform body)
     {
         var mf = body.GetComponent<MeshFilter>();
-        var src = mf.sharedMesh;
-        var mesh = Object.Instantiate(src);
-        mesh.name = "Doctor_Body_ArmenOmlaag";
+        var mesh = Object.Instantiate(mf.sharedMesh);
+        mesh.name = "Doctor_Body_Pose";
         var toModel = model.worldToLocalMatrix * body.localToWorldMatrix;
         var toBody = toModel.inverse;
         var v = mesh.vertices; var n = mesh.normals; var t = mesh.tangents;
-        // Gemeten op het model: mouw van de schouder (0.17, 1.44) naar de pols (0.55, 0.91): 54 graden onder de horizon
-        const float armAngle = -54.5f, targetAngle = -80f;
-        var handSum = Vector3.zero; int handCount = 0;
+        // Gemeten op het model: mouw van de schouder (0.17, 1.44) naar de pols (0.55, 0.91), 54 graden onder de horizon.
+        // De elleboog ligt ~0.30 m langs de arm.
+        const float armAngle = -54.5f, downAngle = -82f, forward = 18f, elbowAt = 0.30f, elbowBend = 80f, inward = 24f;
+        var hand = new Vector3[2]; var handCount = new int[2];
         int handsStart = mesh.subMeshCount > 1 ? mesh.GetSubMesh(1).firstVertex : int.MaxValue;
         int handsEnd = mesh.subMeshCount > 1 ? handsStart + mesh.GetSubMesh(1).vertexCount : 0;
         for (int i = 0; i < v.Length; i++)
         {
             var pm = toModel.MultiplyPoint3x4(v[i]);
             float side = Mathf.Sign(pm.x);
-            var pivot = new Vector3(side * 0.17f, 1.44f, pm.z);
+            var shoulder = new Vector3(side * 0.17f, 1.44f, -0.07f);
             var dir = new Vector2(side * Mathf.Cos(armAngle * Mathf.Deg2Rad), Mathf.Sin(armAngle * Mathf.Deg2Rad));
-            var q = new Vector2(pm.x - pivot.x, pm.y - pivot.y);
+            var q = new Vector2(pm.x - shoulder.x, pm.y - shoulder.y);
             float along = Vector2.Dot(q, dir), across = Mathf.Abs(q.x * dir.y - q.y * dir.x);
             if (side * pm.x < 0.215f || across > 0.13f || along < -0.02f) continue;
-            float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.10f, along));
-            var rot = Quaternion.AngleAxis(side * (targetAngle - armAngle) * w, Vector3.forward);
-            pm = pivot + rot * (pm - pivot);
-            v[i] = toBody.MultiplyPoint3x4(pm);
+
+            // Schouder: omlaag (rond Z) en een beetje naar voren (rond X)
+            float ws = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.10f, along));
+            var rShoulder = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.AngleAxis(-forward, Vector3.right) * Quaternion.AngleAxis(side * (downAngle - armAngle), Vector3.forward), ws);
+            // Elleboog (op de oorspronkelijke arm), na de schouder meegedraaid
+            var elbow0 = shoulder + new Vector3(dir.x, dir.y, 0f) * elbowAt;
+            var elbow = shoulder + rShoulder * (elbow0 - shoulder);
+            float we = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(elbowAt - 0.04f, elbowAt + 0.05f, along));
+            var rElbow = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.AngleAxis(-side * inward, Vector3.up) * Quaternion.AngleAxis(-elbowBend, Vector3.right), we);
+
+            var afterShoulder = shoulder + rShoulder * (pm - shoulder);
+            var posed = elbow + rElbow * (afterShoulder - elbow);
+            var rot = rElbow * rShoulder;
+            v[i] = toBody.MultiplyPoint3x4(posed);
             if (n.Length == v.Length) n[i] = toBody.MultiplyVector(rot * toModel.MultiplyVector(n[i])).normalized;
             if (t.Length == v.Length) { var tv = toBody.MultiplyVector(rot * toModel.MultiplyVector(t[i])).normalized; t[i] = new Vector4(tv.x, tv.y, tv.z, t[i].w); }
-            if (side > 0 && i >= handsStart && i < handsEnd) { handSum += pm; handCount++; }
+            if (i >= handsStart && i < handsEnd) { int k = side > 0 ? 0 : 1; hand[k] += posed; handCount[k]++; }
         }
         mesh.vertices = v;
         if (n.Length == v.Length) mesh.normals = n;
         if (t.Length == v.Length) mesh.tangents = t;
         mesh.RecalculateBounds();
         Directory.CreateDirectory(GeneratedDir);
-        string path = GeneratedDir + "/Doctor_Body_ArmenOmlaag.asset";
+        string path = GeneratedDir + "/Doctor_Body_Pose.asset";
         var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
         if (existing != null) { EditorUtility.CopySerialized(mesh, existing); mesh = existing; }
         else AssetDatabase.CreateAsset(mesh, path);
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(GeneratedDir + "/Doctor_Body_ArmenOmlaag.asset") != null)
+            AssetDatabase.DeleteAsset(GeneratedDir + "/Doctor_Body_ArmenOmlaag.asset");
         mf.sharedMesh = mesh;
-        return handCount > 0 ? handSum / handCount : new Vector3(0.3f, 0.78f, 0f);
+        var right = handCount[0] > 0 ? hand[0] / handCount[0] : new Vector3(0.13f, 1.05f, 0.3f);
+        var left = handCount[1] > 0 ? hand[1] / handCount[1] : new Vector3(-0.13f, 1.05f, 0.3f);
+        return (right, left);
     }
 
     /// <summary>Plaatst een gemodelleerde prop (pivot onderaan in het midden, voorkant +Z). Null als het model ontbreekt.</summary>
