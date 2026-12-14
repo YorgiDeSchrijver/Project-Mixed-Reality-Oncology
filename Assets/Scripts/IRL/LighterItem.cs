@@ -11,10 +11,16 @@ namespace Oncologie.IRL
         public Highlighter highlighter;
         [Tooltip("Hoe dicht de vlam bij de lont moet (m). Ruim gekozen voor beginners.")]
         public float igniteRadius = 0.09f;
+        [Tooltip("In VR (geen muis-precisie, trillende handen) mag het nog ruimer.")]
+        public float vrIgniteRadius = 0.15f;
 
         protected override void Awake()
         {
             base.Awake();
+            // VR: rechtop in je vuist, licht naar voren gekanteld zodat het vlammetje makkelijk bij de lontjes komt.
+            vrHoldOffset = new Vector3(0f, 0.02f, 0.04f);
+            vrHoldEuler = new Vector3(60f, 0f, 0f);
+            returnHomeWhenReleased = true; // als de kaarsjes branden, gaat de aansteker vanzelf terug op tafel
             if (flame != null) flame.SetActive(false);
         }
 
@@ -37,7 +43,7 @@ namespace Oncologie.IRL
         private void Update()
         {
             if (!IsHeld || candles == null || flameTip == null) return;
-            candles.TryIgnite(flameTip.position, igniteRadius);
+            candles.TryIgnite(flameTip.position, PlayerRigSelector.IsVR ? Mathf.Max(igniteRadius, vrIgniteRadius) : igniteRadius);
         }
     }
 }

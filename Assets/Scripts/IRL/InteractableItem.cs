@@ -6,7 +6,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace Oncologie.IRL
 {
     /// <summary>
-    /// Een voorwerp dat je kan vastpakken: in VR via XRGrabInteractable (grip = pakken, trigger = gebruiken),
+    /// Een voorwerp dat je kan vastpakken: in VR via VRStickyGrab (hand in de buurt of eender welke knop = pakken, blijft plakken; trigger = gebruiken),
     /// op desktop via de testspeler (klik = pakken/loslaten, E of rechtermuis = gebruiken).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
@@ -21,6 +21,17 @@ namespace Oncologie.IRL
         [Tooltip("Valt het voorwerp na loslaten (zwaartekracht)?")]
         public bool dropWithPhysics = true;
 
+        [Header("VR: makkelijk vastpakken")]
+        [Tooltip("VR: voorwerp springt in je hand als je dichtbij komt of op een knop drukt, en blijft plakken tot het spel het terugneemt.")]
+        public bool stickyVRGrab = true;
+
+        /// <summary>VR: positie t.o.v. de hand (controller-grip) terwijl je het vasthoudt. Ingesteld door de subklasse.</summary>
+        [System.NonSerialized] public Vector3 vrHoldOffset = new Vector3(0f, 0f, 0.06f);
+        /// <summary>VR: rotatie t.o.v. de hand terwijl je het vasthoudt. Ingesteld door de subklasse.</summary>
+        [System.NonSerialized] public Vector3 vrHoldEuler = Vector3.zero;
+        /// <summary>Na loslaten (zonder fysica) terugzweven naar de oorspronkelijke plek, bv. de aansteker terug op tafel.</summary>
+        [System.NonSerialized] public bool returnHomeWhenReleased;
+
         [SerializeField] private bool interactable = true;
 
         public UnityEvent onGrabbed = new UnityEvent();
@@ -32,11 +43,23 @@ namespace Oncologie.IRL
         public Rigidbody Body { get; private set; }
 
         private XRGrabInteractable _grab;
+        private Vector3 _homePos;
+        private Quaternion _homeRot;
+        private RigidbodyInterpolation _interpolation;
 
         protected virtual void Awake()
         {
             Body = GetComponent<Rigidbody>();
+            _interpolation = Body.interpolation;
+            _homePos = transform.position;
+            _homeRot = transform.rotation;
             _grab = GetComponent<XRGrabInteractable>();
+            if (_grab != null && stickyVRGrab)
+            {
+                // VRStickyGrab neemt het vastpakken over; de standaard grip-ingedrukt-houden-greep staat uit.
+                _grab.enabled = false;
+                _grab = null;
+            }
             if (_grab != null)
             {
                 _grab.selectEntered.AddListener(_ => Grab());
@@ -45,6 +68,15 @@ namespace Oncologie.IRL
                 _grab.enabled = interactable;
             }
         }
+
+        protected virtual void OnEnable()
+        {
+            if (!stickyVRGrab) return;
+            if (!VRStickyGrab.Items.Contains(this)) VRStickyGrab.Items.Add(this);
+            VRStickyGrab.Ensure();
+        }
+
+        protected virtual void OnDisable() => VRStickyGrab.Items.Remove(this);
 
         public void SetInteractable(bool value)
         {
@@ -65,9 +97,12 @@ namespace Oncologie.IRL
         {
             if (!IsHeld) return;
             IsHeld = false;
+            if (Body != null) Body.interpolation = _interpolation;
             OnRelease();
             onReleased.Invoke();
-            if (dropWithPhysics && gameObject.activeInHierarchy) StartCoroutine(EnablePhysicsNextStep());
+            if (!gameObject.activeInHierarchy) return;
+            if (returnHomeWhenReleased) StartCoroutine(ReturnHome());
+            else if (dropWithPhysics) StartCoroutine(EnablePhysicsNextStep());
         }
 
         public void Activate()
@@ -100,6 +135,21 @@ namespace Oncologie.IRL
             }
             Body.isKinematic = true;
             Body.useGravity = false;
+        }
+
+        private IEnumerator ReturnHome()
+        {
+            Vector3 p0 = transform.position; Quaternion r0 = transform.rotation;
+            float t = 0f, d = 0.6f;
+            while (t < d)
+            {
+                if (IsHeld) yield break;
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, t / d);
+                transform.SetPositionAndRotation(Vector3.Lerp(p0, _homePos, k), Quaternion.Slerp(r0, _homeRot, k));
+                yield return null;
+            }
+            transform.SetPositionAndRotation(_homePos, _homeRot);
         }
 
         private IEnumerator EnablePhysicsNextStep()

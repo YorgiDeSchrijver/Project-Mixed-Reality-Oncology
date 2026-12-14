@@ -31,6 +31,9 @@ namespace Oncologie.IRL
         {
             base.Awake();
             Current = this;
+            // VR: rechtop voor je vuist, voorkant naar jou toe, zoals een kaartje dat je vasthoudt.
+            vrHoldOffset = new Vector3(0f, 0.05f, 0.07f);
+            vrHoldEuler = Vector3.zero;
             if (letterView != null)
             {
                 letterView.transform.SetParent(null, true);
