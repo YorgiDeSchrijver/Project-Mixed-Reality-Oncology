@@ -65,10 +65,12 @@ namespace Oncologie.Hospital
         public float afterDoctor = 5f;
         public float fadeOut = 3f;
 
-        private bool _menu, _ending, _skipSpeech;
+        private bool _menu, _ending, _skipSpeech, _doctorSpeaking;
         private Vector3 _blanketScale;
         private Color _skyBase, _ambSky;
         private float _lightBase;
+        private float _rainVol0, _rainBedVol0, _humVol0;
+        private Coroutine _duckRoutine;
         private Material _skyMat;
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -81,6 +83,9 @@ namespace Oncologie.Hospital
             if (blanket != null) _blanketScale = blanket.localScale;
             if (sky != null) { _skyMat = sky.material; _skyBase = _skyMat.GetColor(BaseColorId); }
             if (lightning != null) _lightBase = lightning.intensity;
+            if (rainSource != null) _rainVol0 = rainSource.volume;
+            if (rainBedSource != null) _rainBedVol0 = rainBedSource.volume;
+            if (humSource != null) _humVol0 = humSource.volume;
             _ambSky = RenderSettings.ambientSkyColor;
             HidePlaceholderIfModelPresent();
         }
@@ -134,6 +139,8 @@ namespace Oncologie.Hospital
         private IEnumerator DoctorSpeaks()
         {
             _skipSpeech = false;
+            _doctorSpeaking = true;
+            SetAmbientDuck(0.45f, 0.8f);
             if (doctorVoice != null && doctorClip != null)
             {
                 doctorVoice.clip = doctorClip;
@@ -146,6 +153,36 @@ namespace Oncologie.Hospital
                 Debug.Log("[Ziekenhuis] Nog geen opname van de dokter: sleep ze in HospitalScene → Doctor Clip. Even wachten in de plaats.");
                 yield return Wait(placeholderSpeechSeconds);
             }
+            _doctorSpeaking = false;
+            if (!_ending) SetAmbientDuck(1f, 1.2f);
+        }
+
+        private void SetAmbientDuck(float factor, float duration)
+        {
+            if (_duckRoutine != null) StopCoroutine(_duckRoutine);
+            _duckRoutine = StartCoroutine(DuckAmbientRoutine(factor, duration));
+        }
+
+        private IEnumerator DuckAmbientRoutine(float factor, float duration)
+        {
+            float r0 = rainSource != null ? rainSource.volume : 0f;
+            float rb0 = rainBedSource != null ? rainBedSource.volume : 0f;
+            float h0 = humSource != null ? humSource.volume : 0f;
+            float r1 = _rainVol0 * factor, rb1 = _rainBedVol0 * factor, h1 = _humVol0 * factor;
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration));
+                if (rainSource != null) rainSource.volume = Mathf.Lerp(r0, r1, k);
+                if (rainBedSource != null) rainBedSource.volume = Mathf.Lerp(rb0, rb1, k);
+                if (humSource != null) humSource.volume = Mathf.Lerp(h0, h1, k);
+                yield return null;
+            }
+            if (rainSource != null) rainSource.volume = r1;
+            if (rainBedSource != null) rainBedSource.volume = rb1;
+            if (humSource != null) humSource.volume = h1;
+            _duckRoutine = null;
         }
 
         private IEnumerator Wait(float s)
@@ -226,7 +263,11 @@ namespace Oncologie.Hospital
             float distance = Random.Range(0.8f, 3.5f);
             yield return new WaitForSeconds(distance);
             if (thunderSource != null && thunderClip != null)
-                thunderSource.PlayOneShot(thunderClip, Mathf.Lerp(0.55f, 0.2f, (distance - 0.8f) / 2.7f));
+            {
+                float vol = Mathf.Lerp(0.4f, 0.14f, (distance - 0.8f) / 2.7f);
+                if (_doctorSpeaking) vol *= 0.45f;
+                thunderSource.PlayOneShot(thunderClip, vol);
+            }
         }
 
         private void SetFlash(float k)

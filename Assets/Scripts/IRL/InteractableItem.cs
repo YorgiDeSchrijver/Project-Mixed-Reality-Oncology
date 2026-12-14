@@ -46,6 +46,7 @@ namespace Oncologie.IRL
         private Vector3 _homePos;
         private Quaternion _homeRot;
         private RigidbodyInterpolation _interpolation;
+        private Collider[] _solidColliders;
 
         protected virtual void Awake()
         {
@@ -53,6 +54,10 @@ namespace Oncologie.IRL
             _interpolation = Body.interpolation;
             _homePos = transform.position;
             _homeRot = transform.rotation;
+            var cols = new System.Collections.Generic.List<Collider>();
+            foreach (var c in GetComponentsInChildren<Collider>(true))
+                if (c != null && c.enabled && !c.isTrigger) cols.Add(c);
+            _solidColliders = cols.ToArray();
             _grab = GetComponent<XRGrabInteractable>();
             if (_grab != null && stickyVRGrab)
             {
@@ -88,7 +93,11 @@ namespace Oncologie.IRL
         public void Grab()
         {
             if (!interactable || IsHeld) return;
+            StopAllCoroutines();
             IsHeld = true;
+            // Terwijl het voorwerp in je hand zit mag zijn vaste collider nooit tegen de CharacterController botsen
+            // (anders duwt VRRoomScaleCollision de speler eindeloos naar achteren).
+            SetSolidColliders(false);
             OnGrab();
             onGrabbed.Invoke();
         }
@@ -100,9 +109,19 @@ namespace Oncologie.IRL
             if (Body != null) Body.interpolation = _interpolation;
             OnRelease();
             onReleased.Invoke();
-            if (!gameObject.activeInHierarchy) return;
+            if (!gameObject.activeInHierarchy) { SetSolidColliders(true); return; }
             if (returnHomeWhenReleased) StartCoroutine(ReturnHome());
-            else if (dropWithPhysics) StartCoroutine(EnablePhysicsNextStep());
+            else
+            {
+                SetSolidColliders(true);
+                if (dropWithPhysics) StartCoroutine(EnablePhysicsNextStep());
+            }
+        }
+
+        private void SetSolidColliders(bool on)
+        {
+            if (_solidColliders == null) return;
+            foreach (var c in _solidColliders) if (c != null) c.enabled = on;
         }
 
         public void Activate()
@@ -150,6 +169,7 @@ namespace Oncologie.IRL
                 yield return null;
             }
             transform.SetPositionAndRotation(_homePos, _homeRot);
+            SetSolidColliders(true);
         }
 
         private IEnumerator EnablePhysicsNextStep()

@@ -42,6 +42,7 @@ public static class HospitalSceneBuilder
     private static readonly Vector3 IvPos = new Vector3(-0.86f, 0f, 1.85f);
     private static Vector3 s_ivTarget = new Vector3(-0.47f, 0.86f, 1.35f);
     private const string ThunderWav = "Assets/Audio/Timeline/DeDraad_Thunder.wav";
+    private const string DoctorWav = "Assets/Audio/Hospital/Doctor.wav";
 
     // Kamer (binnenmaten): x -2.2..2.2, z -2.6..2.6, hoogte 2.8. Het bed staat met het hoofdeinde tegen de achterwand (+z),
     // het raam zit in de rechterwand (+x), de deur in de voorwand (-z). De speler staat aan het voeteneinde.
@@ -64,13 +65,13 @@ public static class HospitalSceneBuilder
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.skybox = null;
-        // Het Quest-profiel (Performance URP Config) rekent enkel het hoofdlicht: de sfeer komt dus van één koud
-        // maanlicht, een trilight-ambient en gloeiende oppervlakken (bedlampje, gang, monitor, ramen in de verte).
+        // Het Quest-profiel (Performance URP Config) rekent enkel het hoofdlicht: de kamerverlichting komt dus van een
+        // helder kamerlicht van bovenaf, een ruime trilight-ambient en een brandende plafondlamp (buiten blijft grijs/regen).
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.16f, 0.18f, 0.25f);
-        RenderSettings.ambientEquatorColor = new Color(0.1f, 0.105f, 0.13f);
-        RenderSettings.ambientGroundColor = new Color(0.04f, 0.04f, 0.045f);
-        RenderSettings.reflectionIntensity = 0.25f;
+        RenderSettings.ambientSkyColor = new Color(0.50f, 0.52f, 0.56f);
+        RenderSettings.ambientEquatorColor = new Color(0.40f, 0.42f, 0.46f);
+        RenderSettings.ambientGroundColor = new Color(0.24f, 0.25f, 0.28f);
+        RenderSettings.reflectionIntensity = 0.45f;
         RenderSettings.fog = false;
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = new Color(0.03f, 0.035f, 0.05f);
@@ -136,10 +137,12 @@ public static class HospitalSceneBuilder
         hs.rainClip = clips[HospitalSynth.Sound.Rain];
         hs.humClip = clips[HospitalSynth.Sound.Hum];
         hs.thunderClip = thunder;
-        hs.rainSource = Source("Geluid_Regen_Raam", root, rainPos, 0.75f, 0.85f, 1.2f, 14f);
-        hs.rainBedSource = Source("Geluid_Regen_Bed", root, Vector3.up * 1.6f, 0.16f, 0f);
-        hs.humSource = Source("Geluid_Ventilatie", root, new Vector3(0f, 2.6f, 0f), 0.1f, 0f);
-        hs.thunderSource = Source("Geluid_Donder", root, rainPos + Vector3.right * 3f, 1f, 0.35f, 3f, 40f);
+        hs.doctorClip = AssetDatabase.LoadAssetAtPath<AudioClip>(DoctorWav);
+        // Rustige, ingetogen achtergrond zodat de stem van de dokter altijd helder en verstaanbaar blijft
+        hs.rainSource = Source("Geluid_Regen_Raam", root, rainPos, 0.20f, 0.85f, 1.2f, 14f);
+        hs.rainBedSource = Source("Geluid_Regen_Bed", root, Vector3.up * 1.6f, 0.04f, 0f);
+        hs.humSource = Source("Geluid_Ventilatie", root, new Vector3(0f, 2.6f, 0f), 0.025f, 0f);
+        hs.thunderSource = Source("Geluid_Donder", root, rainPos + Vector3.right * 3f, 0.35f, 0.35f, 3f, 40f);
 
         // Kleine kamer: korte galm
         var rev = new GameObject("Galm").AddComponent<AudioReverbZone>();
@@ -193,11 +196,11 @@ public static class HospitalSceneBuilder
         Box("Plint_Voor", p, new Vector3(0f, 0.05f, -HalfZ + 0.01f), new Vector3(HalfX * 2, 0.1f, 0.02f), plint);
         Box("Plint_Achter", p, new Vector3(0f, 0.05f, HalfZ - 0.01f), new Vector3(HalfX * 2, 0.1f, 0.02f), plint);
 
-        // Plafondlamp (uit)
-        var lampOff = Lit("Lamp_Uit", new Color(0.55f, 0.56f, 0.56f), 0.6f);
+        // Plafondlamp (aan: zacht klinisch wit ziekenhuislicht)
+        var lampOn = Emissive("Lamp_Aan", new Color(0.96f, 0.98f, 1f), 1.8f);
         var lampModel = Model("Plafondlamp", p, new Vector3(0f, Height - 0.048f, 0.2f), Quaternion.identity);
-        if (lampModel != null) SwapMaterial(lampModel, "Mat_Plafondlamp_Vlak", lampOff);
-        else Box("Plafondlamp", p, new Vector3(0f, Height - 0.02f, 0.2f), new Vector3(1.2f, 0.04f, 0.6f), lampOff);
+        if (lampModel != null) SwapMaterial(lampModel, "Mat_Plafondlamp_Vlak", lampOn);
+        else Box("Plafondlamp", p, new Vector3(0f, Height - 0.02f, 0.2f), new Vector3(1.2f, 0.04f, 0.6f), lampOn);
 
         // Deur met een smal raampje naar de (verlichte) gang en een streep licht eronder
         var door = Lit("Deur", new Color(0.62f, 0.55f, 0.45f), 0.35f);
@@ -262,17 +265,18 @@ public static class HospitalSceneBuilder
         Box("Lamellen_Kop", p, new Vector3(HalfX - 0.06f, WinY.y - 0.02f, zc), new Vector3(0.07f, 0.04f, w), white);
         }
 
-        // Buiten: donkere nachthemel met gebouwen in de verte en verlichte ramen
-        var skyMat = Unlit("Nachthemel", new Color(0.055f, 0.065f, 0.095f, 1f), false);
+        // Buiten: grijze, regenachtige lucht met donkere gebouwen in de verte en verlichte ramen (Unlit zodat het kamerlicht buiten niet verlicht)
+        var skyMat = Unlit("Nachthemel", new Color(0.18f, 0.21f, 0.25f, 1f), false);
         var skyGo = Quad("Nachthemel", p, new Vector3(16f, 2f, zc), new Vector2(44f, 26f), Quaternion.LookRotation(Vector3.right), skyMat);
         sky = skyGo.GetComponent<Renderer>();
         sky.shadowCastingMode = ShadowCastingMode.Off;
-        var bld = Unlit("Gebouw", new Color(0.012f, 0.014f, 0.02f, 1f), false);
+        var bld = Unlit("Gebouw", new Color(0.09f, 0.105f, 0.125f, 1f), false);
+        var bldNear = Unlit("Gebouw_Dichtbij", new Color(0.13f, 0.15f, 0.18f, 1f), false);
         var lit = Unlit("Raam_Ver", new Color(0.75f, 0.58f, 0.32f, 1f), false);
         var litCold = Unlit("Raam_Ver_Koud", new Color(0.42f, 0.5f, 0.62f, 1f), false);
         var rng = new System.Random(58);
         // Dichtbij: drie gemodelleerde gebouwen (ziekenhuisvleugel, stadsblok, toren), gevel naar het raam.
-        // Hun drie raammaterialen worden onze onverlichte (dus ook 's nachts heldere) raamkleuren.
+        // Hun gevels en raammaterialen zijn unlit zodat ze buiten donker en grijs blijven ondanks het heldere licht in de kamer.
         var litSoft = Unlit("Raam_Ver_Zacht", new Color(0.62f, 0.56f, 0.44f, 1f), false);
         bool anyNear = false;
         foreach (var (file, dz) in new[] { ("Gebouw_Ziekenhuisvleugel", -5.8f), ("Gebouw_Middel", 0.3f), ("Gebouw_Hoog", 5.6f) })
@@ -280,6 +284,7 @@ public static class HospitalSceneBuilder
             var bm = Model(file, p, new Vector3(7.8f, -8f, zc + dz), Quaternion.Euler(0f, -90f, 0f));
             if (bm == null) continue;
             anyNear = true;
+            SwapMaterial(bm, "Mat_Props_Neon_Atlas", bldNear);
             SwapMaterial(bm, "Mat_Raam_Gloed_Warm", lit);
             SwapMaterial(bm, "Mat_Raam_Gloed_Koud", litCold);
             SwapMaterial(bm, "Mat_Raam_Gloed_Zacht", litSoft);
@@ -633,7 +638,7 @@ public static class HospitalSceneBuilder
         hm.screenSize = new Vector2(0.36f, 0.24f);
         hm.beepClip = clips[HospitalSynth.Sound.Beep];
         hm.flatlineClip = clips[HospitalSynth.Sound.Flatline];
-        hm.source = Source("Geluid_Monitor", p, pos, 1f, 0.9f, 0.6f, 9f);
+        hm.source = Source("Geluid_Monitor", p, pos, 0.4f, 0.9f, 0.6f, 9f);
         return hm;
     }
 
@@ -792,7 +797,9 @@ public static class HospitalSceneBuilder
         for (int i = 0; i < 6; i++) Box("Regel_" + i, board, new Vector3(-0.01f + (i % 3) * 0.004f, 0.09f - i * 0.03f, -0.0105f), new Vector3(0.14f - (i % 3) * 0.025f, 0.004f, 0.001f), ink);
         }
 
-        voice = Source("Stem_Dokter", doc, Vector3.zero, 1f, 0.7f, 1.5f, 12f);
+        // Stem van de dokter: lichte ruimtelijke richting, ruime minDistance (geen volumeverlies op 3 m) en weinig galm voor heldere spraak
+        voice = Source("Stem_Dokter", doc, Vector3.zero, 1f, 0.3f, 5f, 20f);
+        voice.reverbZoneMix = 0.25f;
         voice.transform.localPosition = new Vector3(0f, 1.65f, 0.05f);
         voice.playOnAwake = false;
         voice.loop = false;
@@ -802,22 +809,25 @@ public static class HospitalSceneBuilder
     private static Light BuildLights(Transform root)
     {
         var p = Group("Licht", root);
-        // Hoofdlicht: koud nachtlicht vanuit het raam, schuin naar beneden (geen schaduw: de schaduwafstand op Quest is
-        // maar 2,5 m, dat zou een zichtbare rand geven). De regie laat dit licht flitsen bij bliksem.
-        var moon = NewLight("Maanlicht", p, LightType.Directional, new Vector3(3f, 3f, 1f), new Color(0.55f, 0.64f, 0.95f), 0.55f, 0f, LightShadows.None);
-        moon.transform.rotation = Quaternion.LookRotation(new Vector3(-0.45f, -1f, 0.2f));
-        // Warm bedlampje: werkt enkel met het kwaliteitsprofiel (extra lichten); op Quest doet de gloeiende strip het werk
-        var bedLight = NewLight("Bedlamp (enkel hoge kwaliteit)", p, LightType.Spot, new Vector3(0.3f, 2.05f, HalfZ - 0.25f), new Color(1f, 0.78f, 0.55f), 1.6f, 4f, LightShadows.None);
+        // Hoofdlicht: helder neutraal ziekenhuiskamerlicht van bovenaf (werkt ook op Quest/Performance URP, geen schaduw
+        // want de schaduwafstand op Quest is maar 2,5 m). De regie laat dit licht nog steeds kort opflitsen bij bliksem.
+        var roomLight = NewLight("Kamerlicht", p, LightType.Directional, new Vector3(0f, 2.7f, 0.2f), new Color(0.94f, 0.96f, 0.98f), 1.25f, 0f, LightShadows.None);
+        roomLight.transform.rotation = Quaternion.LookRotation(new Vector3(-0.18f, -1f, 0.35f));
+        // Plafondlicht & warm bedlampje: extra diepte op het kwaliteitsprofiel (desktop)
+        NewLight("Plafondlicht (enkel hoge kwaliteit)", p, LightType.Point, new Vector3(0f, Height - 0.22f, 0.2f), new Color(0.96f, 0.97f, 1f), 2.0f, 7.5f, LightShadows.None);
+        var bedLight = NewLight("Bedlamp (enkel hoge kwaliteit)", p, LightType.Spot, new Vector3(0.3f, 2.05f, HalfZ - 0.25f), new Color(1f, 0.82f, 0.6f), 2.0f, 4.5f, LightShadows.None);
         bedLight.transform.LookAt(new Vector3(0f, 0.6f, 1.4f));
         bedLight.spotAngle = 80f; bedLight.innerSpotAngle = 30f;
-        // Warme gloed op de muur boven het bed (nep-licht, werkt overal)
+        // Zachte gloed onder de plafondlamp en op de muur boven het bed (nep-licht, werkt overal)
+        var ceilGlow = Quad("Gloed_Plafond", p, new Vector3(0f, Height - 0.055f, 0.2f), new Vector2(2.6f, 1.8f), Quaternion.LookRotation(Vector3.up), GlowMaterial("Gloed_Plafond", new Color(0.95f, 0.97f, 1f, 0.22f)));
+        ceilGlow.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         var glow = Quad("Gloed_Bedlamp", p, new Vector3(0.45f, 1.85f, HalfZ - 0.012f), new Vector2(2.2f, 1.4f), Quaternion.LookRotation(Vector3.forward), GlowMaterial("Gloed_Warm", new Color(1f, 0.72f, 0.45f, 0.22f)));
         glow.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         var door = Quad("Gloed_Deur", p, new Vector3(1.3f, 0.004f, -HalfZ + 0.35f), new Vector2(1.4f, 0.7f), Quaternion.LookRotation(Vector3.down), GlowMaterial("Gloed_Gang", new Color(1f, 0.8f, 0.55f, 0.12f)));
         door.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         var mon = Quad("Gloed_Monitor", p, new Vector3(MonitorX, 1.42f, HalfZ - 0.012f), new Vector2(1.0f, 0.8f), Quaternion.LookRotation(Vector3.forward), GlowMaterial("Gloed_Groen", new Color(0.4f, 1f, 0.6f, 0.08f)));
         mon.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-        return moon;
+        return roomLight;
     }
 
     /// <summary>Additieve zachte vlek (radiale verloop-textuur) om licht te faken zonder extra lichtbronnen.</summary>
@@ -893,26 +903,25 @@ public static class HospitalSceneBuilder
     private static VolumeProfile VolumeProfileAsset()
     {
         var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath);
-        if (profile != null) return profile;
-        Directory.CreateDirectory(Path.GetDirectoryName(VolumePath));
-        profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        AssetDatabase.CreateAsset(profile, VolumePath);
-        var bloom = profile.Add<Bloom>(true);
-        bloom.threshold.Override(0.85f);
-        bloom.intensity.Override(0.7f);
+        if (profile == null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(VolumePath));
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, VolumePath);
+        }
+        if (!profile.TryGet<Bloom>(out var bloom)) { bloom = profile.Add<Bloom>(true); AssetDatabase.AddObjectToAsset(bloom, profile); }
+        bloom.threshold.Override(0.95f);
+        bloom.intensity.Override(0.55f);
         bloom.scatter.Override(0.65f);
-        AssetDatabase.AddObjectToAsset(bloom, profile);
-        var vig = profile.Add<Vignette>(true);
-        vig.intensity.Override(0.36f);
+        if (!profile.TryGet<Vignette>(out var vig)) { vig = profile.Add<Vignette>(true); AssetDatabase.AddObjectToAsset(vig, profile); }
+        vig.intensity.Override(0.16f);
         vig.smoothness.Override(0.5f);
-        AssetDatabase.AddObjectToAsset(vig, profile);
-        var col = profile.Add<ColorAdjustments>(true);
-        col.saturation.Override(-22f);
-        col.colorFilter.Override(new Color(0.9f, 0.95f, 1f));
-        AssetDatabase.AddObjectToAsset(col, profile);
-        var grain = profile.Add<FilmGrain>(true);
-        grain.intensity.Override(0.18f);
-        AssetDatabase.AddObjectToAsset(grain, profile);
+        if (!profile.TryGet<ColorAdjustments>(out var col)) { col = profile.Add<ColorAdjustments>(true); AssetDatabase.AddObjectToAsset(col, profile); }
+        col.postExposure.Override(0.12f);
+        col.saturation.Override(-16f);
+        col.colorFilter.Override(new Color(0.93f, 0.96f, 1f));
+        if (!profile.TryGet<FilmGrain>(out var grain)) { grain = profile.Add<FilmGrain>(true); AssetDatabase.AddObjectToAsset(grain, profile); }
+        grain.intensity.Override(0.14f);
         EditorUtility.SetDirty(profile);
         AssetDatabase.SaveAssets();
         return profile;
