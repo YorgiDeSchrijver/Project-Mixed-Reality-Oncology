@@ -53,9 +53,9 @@ public static class KitchenPropsDresser
         (Neon + "Prop_Krant",             Group.Always,       new Vector3(-2.2f, 0.92f, 0.0f),     -104f),
         (Neon + "Prop_Leesbril",          Group.Always,       new Vector3(-2.17f, 0.938f, -0.03f), -67f),
         (Woon + "Prop_Fruitmand_Eiland",  Group.Always,       new Vector3(-2.55f, 0.92f, 0.5f),    15f),
-        (Woon + "Prop_Barkruk",           Group.Always,       new Vector3(-1.52f, 0f, 0.82f),      -82f),
-        (Woon + "Prop_Barkruk",           Group.Always,       new Vector3(-1.5f, 0f, 0.32f),       -95f),
-        (Woon + "Prop_Barkruk",           Group.Always,       new Vector3(-1.54f, 0f, -0.18f),     -87f),
+        // Twee barkrukken, ingeschoven onder de overstek van het eilandblad (zo blijft er een doorgang naar de tafel)
+        (Woon + "Prop_Barkruk",           Group.Always,       new Vector3(-1.71f, 0f, 0.62f),      -84f),
+        (Woon + "Prop_Barkruk",           Group.Always,       new Vector3(-1.70f, 0f, 0.0f),       -93f),
 
         // ---- Dressoir (achtermuur, tegenover de speler): Marc's rouwkaartje krijgt gezelschap van de voetbaltrofee ----
         (Neon + "Prop_Voetbaltrofee",     Group.Always,       new Vector3(0.42f, 0.85f, 2.28f),    168f),
