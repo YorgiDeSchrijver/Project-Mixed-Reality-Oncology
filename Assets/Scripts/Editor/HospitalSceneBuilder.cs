@@ -30,15 +30,17 @@ public static class HospitalSceneBuilder
     private const string AudioDir = "Assets/Audio/Hospital";
     private const string MatDir = "Assets/Materials/Hospital";
     private const string VolumePath = "Assets/Settings/Hospital_Volume.asset";
+    /// <summary>Gemodelleerde props (Blender, gedeeld kleurenatlas). Ontbreekt een model, dan valt de bouwer terug op blokjes.</summary>
+    private const string PropDir = "Assets/Models/Hospital/Props_Hospital";
     private const string ThunderWav = "Assets/Audio/Timeline/DeDraad_Thunder.wav";
 
     // Kamer (binnenmaten): x -2.2..2.2, z -2.6..2.6, hoogte 2.8. Het bed staat met het hoofdeinde tegen de achterwand (+z),
     // het raam zit in de rechterwand (+x), de deur in de voorwand (-z). De speler staat aan het voeteneinde.
     private const float HalfX = 2.2f, HalfZ = 2.6f, Height = 2.8f, Wall = 0.1f;
-    private static readonly Vector2 WinZ = new Vector2(0.25f, 1.95f);
-    private static readonly Vector2 WinY = new Vector2(0.85f, 2.25f);
-    private const float LucFeetZ = 0.42f;
-    private const float LucPivotY = 0.72f;  // voeten-pivot van Luc; zijn rug ligt ~0.12 lager op de matras
+    private static readonly Vector2 WinZ = new Vector2(0.15f, 1.95f);   // past in het raammodel (2.0 x 1.44)
+    private static readonly Vector2 WinY = new Vector2(0.88f, 2.24f);
+    private const float LucFeetZ = 0.47f;
+    private const float LucPivotY = 0.78f;  // voeten-pivot van Luc; zijn rug ligt ~0.12 lager op de matras (matras rust op het bedframe op 0.5 m)
 
     private static readonly Vector3 PlayerStart = new Vector3(-0.55f, 0f, -1.2f);
     private static readonly Vector3 DoctorPos = new Vector3(0.95f, 0f, 1.3f);
@@ -183,27 +185,38 @@ public static class HospitalSceneBuilder
         Box("Plint_Achter", p, new Vector3(0f, 0.05f, HalfZ - 0.01f), new Vector3(HalfX * 2, 0.1f, 0.02f), plint);
 
         // Plafondlamp (uit)
-        Box("Plafondlamp", p, new Vector3(0f, Height - 0.02f, 0.2f), new Vector3(1.2f, 0.04f, 0.6f), Lit("Lamp_Uit", new Color(0.55f, 0.56f, 0.56f), 0.6f));
+        var lampOff = Lit("Lamp_Uit", new Color(0.55f, 0.56f, 0.56f), 0.6f);
+        var lampModel = Model("Plafondlamp", p, new Vector3(0f, Height - 0.048f, 0.2f), Quaternion.identity);
+        if (lampModel != null) SwapMaterial(lampModel, "Mat_Plafondlamp_Vlak", lampOff);
+        else Box("Plafondlamp", p, new Vector3(0f, Height - 0.02f, 0.2f), new Vector3(1.2f, 0.04f, 0.6f), lampOff);
 
         // Deur met een smal raampje naar de (verlichte) gang en een streep licht eronder
         var door = Lit("Deur", new Color(0.62f, 0.55f, 0.45f), 0.35f);
         var frame = Lit("Deurlijst", new Color(0.8f, 0.8f, 0.78f), 0.4f);
         var dz = -HalfZ + 0.02f;
+        var gang = Emissive("Ganglicht", new Color(1f, 0.86f, 0.62f), 1.6f);
+        var doorModel = Model("Ziekenhuisdeur", p, new Vector3(1.3f, 0f, -HalfZ + 0.073f), Quaternion.identity);
+        if (doorModel != null) SwapMaterial(doorModel, "Mat_Ganglicht", gang);
+        else
+        {
         Box("Deur", p, new Vector3(1.3f, 1.05f, dz), new Vector3(1.0f, 2.1f, 0.04f), door);
         Box("Deurlijst_L", p, new Vector3(0.77f, 1.08f, dz), new Vector3(0.06f, 2.16f, 0.06f), frame);
         Box("Deurlijst_R", p, new Vector3(1.83f, 1.08f, dz), new Vector3(0.06f, 2.16f, 0.06f), frame);
         Box("Deurlijst_Boven", p, new Vector3(1.3f, 2.16f, dz), new Vector3(1.12f, 0.06f, 0.06f), frame);
-        var gang = Emissive("Ganglicht", new Color(1f, 0.86f, 0.62f), 1.6f);
         Box("Deur_Raampje", p, new Vector3(1.55f, 1.45f, dz + 0.025f), new Vector3(0.14f, 0.6f, 0.01f), gang);
-        Box("Lichtstreep_Onder_Deur", p, new Vector3(1.3f, 0.003f, dz + 0.05f), new Vector3(0.9f, 0.004f, 0.06f), gang);
         Box("Deurklink", p, new Vector3(0.92f, 1.0f, dz + 0.05f), new Vector3(0.14f, 0.025f, 0.03f), Lit("Metaal", new Color(0.7f, 0.72f, 0.74f), 0.8f, 0.9f));
+        }
+        Box("Lichtstreep_Onder_Deur", p, new Vector3(1.3f, 0.003f, dz + 0.08f), new Vector3(0.9f, 0.004f, 0.06f), gang);
 
         // Medisch paneel achter het bed (zuurstof, stopcontacten, bedlampje)
+        var bedLamp = Emissive("Bedlamp", new Color(1f, 0.82f, 0.6f), 1.1f);
+        var wallPanel = Model("Wandpaneel", p, new Vector3(0f, 1.38f, HalfZ - 0.076f), Quaternion.Euler(0f, 180f, 0f));
+        if (wallPanel != null) { SwapMaterial(wallPanel, "Mat_Bedlamp_Gloed", bedLamp); return; }
         var panel = Lit("Wandpaneel", new Color(0.85f, 0.84f, 0.8f), 0.4f);
         Box("Wandpaneel", p, new Vector3(0f, 1.55f, HalfZ - 0.04f), new Vector3(1.8f, 0.22f, 0.08f), panel);
         var knob = Lit("Aansluiting", new Color(0.25f, 0.45f, 0.75f), 0.5f);
         for (int i = 0; i < 4; i++) Box("Aansluiting_" + i, p, new Vector3(-0.6f + i * 0.17f, 1.55f, HalfZ - 0.085f), new Vector3(0.07f, 0.07f, 0.02f), i == 0 ? Lit("Zuurstof", new Color(0.95f, 0.95f, 0.95f), 0.5f) : knob);
-        Box("Bedlampje", p, new Vector3(0.45f, 1.85f, HalfZ - 0.06f), new Vector3(0.7f, 0.05f, 0.08f), Emissive("Bedlamp", new Color(1f, 0.82f, 0.6f), 1.1f));
+        Box("Bedlampje", p, new Vector3(0.45f, 1.85f, HalfZ - 0.06f), new Vector3(0.7f, 0.05f, 0.08f), bedLamp);
     }
 
     private static void BuildWindow(Transform root, out Renderer sky, out Vector3 rainPos)
@@ -212,18 +225,25 @@ public static class HospitalSceneBuilder
         var white = Lit("Raamkozijn", new Color(0.86f, 0.87f, 0.86f), 0.45f);
         float x = HalfX + 0.02f, zc = (WinZ.x + WinZ.y) / 2, yc = (WinY.x + WinY.y) / 2;
         float w = WinZ.y - WinZ.x, h = WinY.y - WinY.x;
+        // Kozijn, vensterbank en half neergelaten lamellen als model; anders blokjes
+        var winModel = Model("Ziekenhuisraam", p, new Vector3(HalfX + 0.04f, yc - 0.72f, zc), Quaternion.Euler(0f, -90f, 0f));
+        if (winModel == null)
+        {
         Box("Kozijn_Onder", p, new Vector3(x, WinY.x, zc), new Vector3(0.14f, 0.06f, w + 0.06f), white);
         Box("Kozijn_Boven", p, new Vector3(x, WinY.y, zc), new Vector3(0.14f, 0.06f, w + 0.06f), white);
         Box("Kozijn_Voor", p, new Vector3(x, yc, WinZ.x), new Vector3(0.14f, h, 0.06f), white);
         Box("Kozijn_Achter", p, new Vector3(x, yc, WinZ.y), new Vector3(0.14f, h, 0.06f), white);
         Box("Kozijn_Midden", p, new Vector3(x, yc, zc), new Vector3(0.1f, h, 0.04f), white);
         Box("Vensterbank", p, new Vector3(HalfX - 0.08f, WinY.x - 0.02f, zc), new Vector3(0.22f, 0.04f, w + 0.2f), white);
+        }
 
         var glass = Unlit("Glas", new Color(0.3f, 0.36f, 0.48f, 0.035f), true);
         var g = Quad("Glas", p, new Vector3(x + 0.02f, yc, zc), new Vector2(w, h), Quaternion.LookRotation(Vector3.right), glass);
         g.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
         // Lamellen half neergelaten: ze maken strepen in het maanlicht
+        if (winModel == null)
+        {
         var slat = Lit("Lamel", new Color(0.8f, 0.8f, 0.78f), 0.3f);
         for (int i = 0; i < 9; i++)
         {
@@ -231,6 +251,7 @@ public static class HospitalSceneBuilder
             Box("Lamel_" + i, p, new Vector3(HalfX - 0.06f, y, zc), new Vector3(0.05f, 0.006f, w - 0.04f), slat, false, new Vector3(0f, 0f, -25f));
         }
         Box("Lamellen_Kop", p, new Vector3(HalfX - 0.06f, WinY.y - 0.02f, zc), new Vector3(0.07f, 0.04f, w), white);
+        }
 
         // Buiten: donkere nachthemel met gebouwen in de verte en verlichte ramen
         var skyMat = Unlit("Nachthemel", new Color(0.055f, 0.065f, 0.095f, 1f), false);
@@ -241,6 +262,8 @@ public static class HospitalSceneBuilder
         var lit = Unlit("Raam_Ver", new Color(0.75f, 0.58f, 0.32f, 1f), false);
         var litCold = Unlit("Raam_Ver_Koud", new Color(0.42f, 0.5f, 0.62f, 1f), false);
         var rng = new System.Random(58);
+        // (De gemodelleerde gebouwen uit Props_Hospital zijn bewust niet gebruikt: te weinig verlichte ramen,
+        //  ze verborgen de skyline en vielen 's nachts weg tegen de lucht. Deze blokjes-skyline leest beter.)
         float zPos = zc - 9f;
         int b = 0;
         while (zPos < zc + 9f)
@@ -333,6 +356,17 @@ public static class HospitalSceneBuilder
         var duvet = Lit("Deken", new Color(0.66f, 0.76f, 0.84f), 0.12f);
 
         float foot = LucFeetZ - 0.25f, head = HalfZ - 0.12f, len = head - foot, zc = (foot + head) / 2;
+        // Bedframe als model (wielen, hoofd- en voeteneinde, bedhekken: omhoog aan de raamkant, neer aan de spelerkant).
+        // Matras, kussen en deken van het model blijven uit: die van ons zijn op Luc's botten gepast.
+        var frameModel = Model("Ziekenhuisbed", p, new Vector3(0f, 0f, HalfZ - 0.06f - 1.11f), Quaternion.Euler(0f, 180f, 0f));
+        if (frameModel != null)
+            foreach (var part in new[] { "Bed_Matras", "Deken_Adem", "Deken_Benen" })
+            {
+                var t = frameModel.transform.Find(part);
+                if (t != null) { t.gameObject.SetActive(false); t.name += " (model, uit)"; }
+            }
+        else
+        {
         // Onderstel
         Box("Onderstel", p, new Vector3(0f, 0.38f, zc), new Vector3(0.9f, 0.08f, len - 0.1f), metal);
         Box("Onderstel_Kap", p, new Vector3(0f, 0.25f, zc), new Vector3(0.6f, 0.18f, len * 0.6f), plastic);
@@ -348,6 +382,7 @@ public static class HospitalSceneBuilder
         Box("Bedhek_Raam", p, new Vector3(0.49f, 0.88f, head - 0.55f), new Vector3(0.03f, 0.03f, 0.9f), metal);
         Box("Bedhek_Raam_Onder", p, new Vector3(0.49f, 0.74f, head - 0.55f), new Vector3(0.03f, 0.03f, 0.9f), metal);
         Box("Bedhek_Links_Neer", p, new Vector3(-0.49f, 0.5f, head - 0.55f), new Vector3(0.03f, 0.03f, 0.9f), metal);
+        }
         // Botsvolume zodat je niet door het bed loopt
         var col = new GameObject("Bed_Collider").AddComponent<BoxCollider>();
         col.transform.SetParent(p, false);
@@ -390,9 +425,10 @@ public static class HospitalSceneBuilder
         if (rest == null) rest = RaiseBackrest(deck, spineLocal);
 
         // Matras: beendeel plat, rugdeel mee omhoog
-        float legLen = spineLocal.z + 0.25f;
-        Box("Matras_Benen", deck, new Vector3(0f, back - 0.08f, legLen / 2 - 0.25f), new Vector3(0.88f, 0.16f, legLen), mattress, false, null, true);
-        Box("Laken_Benen", deck, new Vector3(0f, back + 0.002f, legLen / 2 - 0.25f), new Vector3(0.9f, 0.006f, legLen), sheet, false, null, true);
+        // (begint 10 cm voorbij de voeten: verder steekt hij door het voeteneinde van het bedframe)
+        float legLen = spineLocal.z + 0.10f;
+        Box("Matras_Benen", deck, new Vector3(0f, back - 0.08f, legLen / 2 - 0.10f), new Vector3(0.88f, 0.16f, legLen), mattress, false, null, true);
+        Box("Laken_Benen", deck, new Vector3(0f, back + 0.002f, legLen / 2 - 0.10f), new Vector3(0.9f, 0.006f, legLen), sheet, false, null, true);
         float backY = back - spineLocal.y;
         Box("Matras_Rug", rest, new Vector3(0f, backY - 0.08f, 0.45f), new Vector3(0.88f, 0.16f, 0.98f), mattress, false, null, true);
         Box("Laken_Rug", rest, new Vector3(0f, backY + 0.002f, 0.45f), new Vector3(0.9f, 0.006f, 0.98f), sheet, false, null, true);
@@ -504,16 +540,31 @@ public static class HospitalSceneBuilder
 
         // Arm aan de muur
         Box("Monitor_Arm", p, new Vector3(-0.82f, 1.42f, HalfZ - 0.17f), new Vector3(0.05f, 0.05f, 0.3f), metal);
-        var body = Box("Monitor", p, pos, new Vector3(0.44f, 0.32f, 0.09f), housing);
-        body.transform.rotation = rot;
-        var screen = Quad("Scherm", body.transform, Vector3.zero, Vector2.one, Quaternion.identity, Unlit("Monitor_Scherm", new Color(0.015f, 0.025f, 0.03f, 1f), false));
-        screen.transform.SetParent(p, true);
-        screen.transform.SetPositionAndRotation(pos + rot * new Vector3(0f, 0.01f, -0.047f), rot);
-        screen.transform.localScale = new Vector3(0.36f, 0.24f, 1f);
+        var screenMat = Unlit("Monitor_Scherm", new Color(0.015f, 0.025f, 0.03f, 1f), false);
+        Vector3 screenPos;
+        // Gemodelleerde monitor: het scherm (materiaalslot Mat_Monitor_Scherm) komt precies op 'pos', naar de speler
+        var model = Model("Hartmonitor", p, pos, rot * Quaternion.Euler(0f, 180f, 0f));
+        if (model != null && ScreenCenter(model, "Mat_Monitor_Scherm", out var screenWorld))
+        {
+            model.transform.position += pos - screenWorld;
+            SwapMaterial(model, "Mat_Monitor_Scherm", screenMat);
+            screenPos = pos + rot * new Vector3(0f, 0f, -0.003f);
+        }
+        else
+        {
+            if (model != null) Object.DestroyImmediate(model);
+            var body = Box("Monitor", p, pos, new Vector3(0.44f, 0.32f, 0.09f), housing);
+            body.transform.rotation = rot;
+            var screen = Quad("Scherm", body.transform, Vector3.zero, Vector2.one, Quaternion.identity, screenMat);
+            screen.transform.SetParent(p, true);
+            screen.transform.SetPositionAndRotation(pos + rot * new Vector3(0f, 0.01f, -0.047f), rot);
+            screen.transform.localScale = new Vector3(0.36f, 0.24f, 1f);
+            screenPos = screen.transform.position;
+        }
         // HeartMonitor op een kind zonder schaal, zodat lijn en tekst in meters werken
         var anchor = new GameObject("Monitor_Weergave").transform;
         anchor.SetParent(p, false);
-        anchor.SetPositionAndRotation(screen.transform.position, rot);
+        anchor.SetPositionAndRotation(screenPos, rot);
         var hm = anchor.gameObject.AddComponent<HeartMonitor>();
         hm.screenSize = new Vector2(0.36f, 0.24f);
         hm.beepClip = clips[HospitalSynth.Sound.Beep];
@@ -530,40 +581,75 @@ public static class HospitalSceneBuilder
         var plastic = Lit("Bed_Kunststof", new Color(0.84f, 0.82f, 0.77f), 0.45f);
         var seat = Lit("Stoel_Kussen", new Color(0.3f, 0.42f, 0.5f), 0.25f);
 
-        // Infuuspaal met zak en slangetje
-        Cyl("Infuus_Voet", p, new Vector3(-0.72f, 0.03f, 1.55f), 0.22f, 0.04f, metal);
-        Cyl("Infuus_Paal", p, new Vector3(-0.72f, 0.95f, 1.55f), 0.012f, 1.85f, metal);
-        Box("Infuus_Haak", p, new Vector3(-0.72f, 1.86f, 1.55f), new Vector3(0.22f, 0.012f, 0.012f), metal);
-        Box("Infuus_Zak", p, new Vector3(-0.64f, 1.68f, 1.55f), new Vector3(0.1f, 0.2f, 0.03f), Unlit("Infuus_Zak", new Color(0.85f, 0.92f, 0.95f, 0.45f), true));
-        Tube("Infuus_Slang", p, new Vector3(-0.64f, 1.57f, 1.55f), new Vector3(-0.47f, 0.8f, 1.3f), 0.004f, Unlit("Infuus_Slang", new Color(0.9f, 0.95f, 1f, 0.5f), true));
-
-        // Nachtkastje met een glas water
-        Box("Nachtkastje", p, new Vector3(0.82f, 0.38f, HalfZ - 0.35f), new Vector3(0.45f, 0.76f, 0.45f), plastic, true);
-        Box("Nachtkastje_Lade", p, new Vector3(0.82f, 0.6f, HalfZ - 0.575f), new Vector3(0.38f, 0.16f, 0.01f), wood);
-        Cyl("Glas_Water", p, new Vector3(0.75f, 0.82f, HalfZ - 0.42f), 0.035f, 0.11f, Unlit("Glas_Water", new Color(0.8f, 0.9f, 1f, 0.35f), true));
-
-        // Bezoekersstoel bij het raam
-        var c = new Vector3(1.7f, 0f, -0.55f);
-        var chair = Group("Bezoekersstoel", p);
-        chair.position = c; chair.rotation = Quaternion.Euler(0f, -60f, 0f);
-        Box("Zit", chair, new Vector3(0f, 0.46f, 0f), new Vector3(0.5f, 0.08f, 0.5f), seat, true);
-        Box("Rug", chair, new Vector3(0f, 0.78f, 0.23f), new Vector3(0.5f, 0.55f, 0.06f), seat);
-        foreach (var sx in new[] { -0.22f, 0.22f })
-            foreach (var sz in new[] { -0.22f, 0.22f })
-                Cyl("Poot", chair, new Vector3(sx, 0.21f, sz), 0.015f, 0.42f, metal);
-        foreach (var sx in new[] { -0.27f, 0.27f })
-            Box("Armleuning", chair, new Vector3(sx, 0.66f, 0f), new Vector3(0.05f, 0.04f, 0.45f), wood);
-
-        // Scheidingsgordijn, opzij geschoven tegen de linkermuur
-        var rail = new Vector3(-1.45f, Height - 0.05f, 0f);
-        Box("Gordijnrail", p, rail + new Vector3(0f, 0f, 1f), new Vector3(0.03f, 0.03f, 3.2f), metal);
-        var curtain = Lit("Gordijn", new Color(0.55f, 0.68f, 0.72f), 0.1f);
-        for (int i = 0; i < 9; i++)
+        // Infuuspaal (met zak en pomp in het model); ons slangetje loopt van de zak naar Luc's arm
+        var iv = Model("Infuuspaal", p, new Vector3(-0.72f, 0f, 1.55f), Quaternion.Euler(0f, 180f, 0f));
+        if (iv == null)
         {
-            float z = 1.6f + i * 0.11f, x = -1.45f + (i % 2 == 0 ? 0.04f : -0.04f);
-            Box("Gordijn_Plooi_" + i, p, new Vector3(x, 1.5f, z), new Vector3(0.015f, 2.4f, 0.14f), curtain, false, new Vector3(0f, i % 2 == 0 ? 35f : -35f, 0f));
+            Cyl("Infuus_Voet", p, new Vector3(-0.72f, 0.03f, 1.55f), 0.22f, 0.04f, metal);
+            Cyl("Infuus_Paal", p, new Vector3(-0.72f, 0.95f, 1.55f), 0.012f, 1.85f, metal);
+            Box("Infuus_Haak", p, new Vector3(-0.72f, 1.86f, 1.55f), new Vector3(0.22f, 0.012f, 0.012f), metal);
+            Box("Infuus_Zak", p, new Vector3(-0.64f, 1.68f, 1.55f), new Vector3(0.1f, 0.2f, 0.03f), Unlit("Infuus_Zak", new Color(0.85f, 0.92f, 0.95f, 0.45f), true));
         }
+        Tube("Infuus_Slang", p, IvTubeStart, new Vector3(-0.47f, 0.86f, 1.35f), 0.004f, Unlit("Infuus_Slang", new Color(0.9f, 0.95f, 1f, 0.5f), true));
+
+        // Nachtkastje (karaf, glas, tissues zitten in het model)
+        if (Model("Nachtkastje", p, new Vector3(0.86f, 0f, HalfZ - 0.33f), Quaternion.Euler(0f, 180f, 0f), true) == null)
+        {
+            Box("Nachtkastje", p, new Vector3(0.82f, 0.38f, HalfZ - 0.35f), new Vector3(0.45f, 0.76f, 0.45f), plastic, true);
+            Box("Nachtkastje_Lade", p, new Vector3(0.82f, 0.6f, HalfZ - 0.575f), new Vector3(0.38f, 0.16f, 0.01f), wood);
+            Cyl("Glas_Water", p, new Vector3(0.75f, 0.82f, HalfZ - 0.42f), 0.035f, 0.11f, Unlit("Glas_Water", new Color(0.8f, 0.9f, 1f, 0.35f), true));
+        }
+
+        // Bezoekersstoel bij het raam, schuin naar het bed
+        var c = new Vector3(1.7f, 0f, -0.55f);
+        if (Model("Bezoekersstoel", p, c, Quaternion.Euler(0f, 120f, 0f), true) == null)
+        {
+            var chair = Group("Bezoekersstoel", p);
+            chair.position = c; chair.rotation = Quaternion.Euler(0f, -60f, 0f);
+            Box("Zit", chair, new Vector3(0f, 0.46f, 0f), new Vector3(0.5f, 0.08f, 0.5f), seat, true);
+            Box("Rug", chair, new Vector3(0f, 0.78f, 0.23f), new Vector3(0.5f, 0.55f, 0.06f), seat);
+            foreach (var sx in new[] { -0.22f, 0.22f })
+                foreach (var sz in new[] { -0.22f, 0.22f })
+                    Cyl("Poot", chair, new Vector3(sx, 0.21f, sz), 0.015f, 0.42f, metal);
+            foreach (var sx in new[] { -0.27f, 0.27f })
+                Box("Armleuning", chair, new Vector3(sx, 0.66f, 0f), new Vector3(0.05f, 0.04f, 0.45f), wood);
+        }
+
+        // Scheidingsgordijn aan een plafondrail, opzij geschoven naar het hoofdeinde (linkerkant)
+        var curtainModel = Model("Scheidingsgordijn", p, new Vector3(-1.45f, Height - 2.4f, 1.15f), Quaternion.Euler(0f, -90f, 0f));
+        if (curtainModel != null)
+        {
+            // Het doek is enkelzijdig gemodelleerd: dubbelzijdig materiaal zodat het van elke kant zichtbaar is
+            var r = curtainModel.GetComponentInChildren<Renderer>();
+            var src = r.sharedMaterial;
+            var twoSided = LoadOrCreate("Gordijn_Dubbelzijdig", () => new Material(src));
+            twoSided.CopyPropertiesFromMaterial(src);
+            twoSided.SetFloat("_Cull", 0f);
+            twoSided.doubleSidedGI = true;
+            EditorUtility.SetDirty(twoSided);
+            r.sharedMaterial = twoSided;
+        }
+        else
+        {
+            var rail = new Vector3(-1.45f, Height - 0.05f, 0f);
+            Box("Gordijnrail", p, rail + new Vector3(0f, 0f, 1f), new Vector3(0.03f, 0.03f, 3.2f), metal);
+            var curtain = Lit("Gordijn", new Color(0.55f, 0.68f, 0.72f), 0.1f);
+            for (int i = 0; i < 9; i++)
+            {
+                float z = 1.6f + i * 0.11f, x = -1.45f + (i % 2 == 0 ? 0.04f : -0.04f);
+                Box("Gordijn_Plooi_" + i, p, new Vector3(x, 1.5f, z), new Vector3(0.015f, 2.4f, 0.14f), curtain, false, new Vector3(0f, i % 2 == 0 ? 35f : -35f, 0f));
+            }
+        }
+
+        // Kleine dingen die de kamer echt maken (geen rommel: de kamer blijft leeg en stil)
+        Model("Ziekenhuisklok", p, new Vector3(-HalfX + 0.03f, 1.88f, 0.35f), Quaternion.Euler(0f, 90f, 0f));      // linkermuur, Luc kijkt erop
+        Model("BloemenVaas", p, new Vector3(HalfX - 0.07f, WinY.x - 0.01f, WinZ.y - 0.3f), Quaternion.Euler(0f, -110f, 0f)); // vensterbank
+        Model("HandgelDispenser", p, new Vector3(0.42f, 1.15f, -HalfZ + 0.087f), Quaternion.identity);             // naast de deur
+        Model("Pedalemmer", p, new Vector3(0.15f, 0f, -HalfZ + 0.22f), Quaternion.Euler(0f, 10f, 0f));
     }
+
+    /// <summary>Waar ons infuusslangetje begint: onderaan de zak van het model (of van de blokjes-paal).</summary>
+    private static readonly Vector3 IvTubeStart = new Vector3(-0.62f, 1.56f, 1.55f);
 
     // =====================================================================
     // Dokter (placeholder tot het echte model er is)
@@ -599,12 +685,23 @@ public static class HospitalSceneBuilder
         // Klembord: los van de placeholder, zodat het kan blijven (of naar de hand van het echte model verhuizen)
         var board = Group("Klembord", doc);
         board.localPosition = new Vector3(0f, 1.12f, 0.3f);
+        var boardModel = Model("Klembord", board, Vector3.zero, Quaternion.identity);
+        if (boardModel != null)
+        {
+            // Papier schuin omhoog naar het gezicht van de dokter, klem van hem weg
+            board.localRotation = Quaternion.Euler(-55f, 180f, 0f);
+            boardModel.transform.localPosition = new Vector3(0f, -0.16f, 0f);
+            boardModel.transform.localRotation = Quaternion.identity;
+        }
+        else
+        {
         board.localRotation = Quaternion.Euler(-55f, 0f, 0f);
         Box("Plankje", board, Vector3.zero, new Vector3(0.23f, 0.32f, 0.012f), Lit("Klembord", new Color(0.45f, 0.3f, 0.18f), 0.35f));
         Box("Papier", board, new Vector3(0f, -0.01f, -0.008f), new Vector3(0.2f, 0.27f, 0.003f), Lit("Papier", new Color(0.95f, 0.95f, 0.92f), 0.05f));
         Box("Klem", board, new Vector3(0f, 0.15f, -0.012f), new Vector3(0.09f, 0.03f, 0.012f), Lit("Metaal", new Color(0.7f, 0.72f, 0.74f), 0.8f, 0.9f));
         var ink = Lit("Inkt", new Color(0.2f, 0.22f, 0.3f), 0.1f);
         for (int i = 0; i < 6; i++) Box("Regel_" + i, board, new Vector3(-0.01f + (i % 3) * 0.004f, 0.09f - i * 0.03f, -0.0105f), new Vector3(0.14f - (i % 3) * 0.025f, 0.004f, 0.001f), ink);
+        }
 
         voice = Source("Stem_Dokter", doc, Vector3.zero, 1f, 0.7f, 1.5f, 12f);
         voice.transform.localPosition = new Vector3(0f, 1.65f, 0.05f);
@@ -742,6 +839,69 @@ public static class HospitalSceneBuilder
     // =====================================================================
     // Hulpjes
     // =====================================================================
+
+    /// <summary>Plaatst een gemodelleerde prop (pivot onderaan in het midden, voorkant +Z). Null als het model ontbreekt.</summary>
+    private static GameObject Model(string name, Transform parent, Vector3 pos, Quaternion rot, bool collider = false)
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"{PropDir}/Prop_{name}.fbx");
+        if (asset == null) { Debug.LogWarning($"Ziekenhuis: Prop_{name}.fbx ontbreekt, blokjes als vervanging."); return null; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+        go.transform.SetPositionAndRotation(pos, rot);
+        go.isStatic = true;
+        if (collider)
+        {
+            var b = LocalBounds(go);
+            var bc = go.AddComponent<BoxCollider>();
+            bc.center = b.center; bc.size = b.size;
+        }
+        return go;
+    }
+
+    private static Bounds LocalBounds(GameObject go)
+    {
+        var b = new Bounds(); bool first = true;
+        foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+        {
+            var mb = mf.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = go.transform.InverseTransformPoint(mf.transform.TransformPoint(c));
+                if (first) { b = new Bounds(p, Vector3.zero); first = false; } else b.Encapsulate(p);
+            }
+        }
+        return b;
+    }
+
+    /// <summary>Vervangt een ingebed modelmateriaal (op naam) door een van onze materialen.</summary>
+    private static void SwapMaterial(GameObject go, string matName, Material m)
+    {
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            var ms = r.sharedMaterials; bool hit = false;
+            for (int i = 0; i < ms.Length; i++) if (ms[i] != null && ms[i].name == matName) { ms[i] = m; hit = true; }
+            if (hit) r.sharedMaterials = ms;
+        }
+    }
+
+    /// <summary>Wereldpositie van het midden van de voorkant van het sub-mesh met dat materiaal (bv. het monitorscherm).</summary>
+    private static bool ScreenCenter(GameObject go, string matName, out Vector3 world)
+    {
+        world = Vector3.zero;
+        foreach (var mr in go.GetComponentsInChildren<MeshRenderer>())
+        {
+            var ms = mr.sharedMaterials;
+            for (int i = 0; i < ms.Length; i++)
+            {
+                if (ms[i] == null || ms[i].name != matName) continue;
+                var mesh = mr.GetComponent<MeshFilter>().sharedMesh;
+                var sb = mesh.GetSubMesh(i).bounds;
+                world = mr.transform.TransformPoint(new Vector3(sb.center.x, sb.center.y, sb.max.z));
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static Transform Group(string name, Transform parent)
     {
